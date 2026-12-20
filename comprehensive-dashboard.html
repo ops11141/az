@@ -163,7 +163,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261221-dashboard-21';
+const V='20261221-dashboard-22';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
@@ -188,7 +188,7 @@ function ensureBase(mode){if(mode==='cad')return;
   if(!map.getSource('base-s2-ref'))map.addSource('base-s2-ref',{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Esri Reference'});
   if(!map.getLayer('base-s2-ref'))map.addLayer({id:'base-s2-ref',type:'raster',source:'base-s2-ref',layout:{visibility:baseMode==='s2'?'visible':'none'},paint:{'raster-fade-duration':0,'raster-opacity':1}},map.getLayer('cad-parcel')?'cad-parcel':undefined);
   if(!map.getSource('base-s2')&&!s2Loading){s2Loading=true;
-   getJSON('data/dashboard-s2-20261210.json?v='+V).then(d=>{
+   getJSON('data/dashboard-s2-20261210-v22.json?v='+V).then(d=>{
     if(!map.getSource('base-s2'))map.addSource('base-s2',{type:'image',url:'data:image/jpeg;base64,'+d.img,coordinates:[[d.bbox[0],d.bbox[3]],[d.bbox[2],d.bbox[3]],[d.bbox[2],d.bbox[1]],[d.bbox[0],d.bbox[1]]],attribution:d.attribution});
     if(!map.getLayer('base-s2'))map.addLayer({id:'base-s2',type:'raster',source:'base-s2',layout:{visibility:baseMode==='s2'?'visible':'none'},paint:{'raster-fade-duration':0,'raster-opacity':1}},map.getLayer('base-s2-ref')?'base-s2-ref':(map.getLayer('cad-parcel')?'cad-parcel':undefined));
    }).catch(e=>{s2Loading=false;console.error(e);});}
@@ -202,7 +202,7 @@ function setBase(mode){baseMode=mode;ensureBase(mode);
  for(const m of Object.keys(BASE_LAYERS))for(const id of BASE_LAYERS[m])
   if(map.getLayer(id))map.setLayoutProperty(id,'visibility',m===mode?'visible':'none');
  document.documentElement.dataset.theme='dark';
- if(map.getLayer('bg'))map.setPaintProperty('bg','background-color',mode==='streets'?'#e9e5db':mode==='s2'?'#d8c690':mode==='sat'?'#0a0f14':mode==='dark'?'#111111':'#050607');
+ if(map.getLayer('bg'))map.setPaintProperty('bg','background-color',mode==='streets'?'#e9e5db':mode==='s2'?'#6f5b43':mode==='sat'?'#0a0f14':mode==='dark'?'#111111':'#050607');
  for(const id of CAD_LAYERS)if(map.getLayer(id))map.setLayoutProperty(id,'visibility',(id==='cad-outline'||id==='cad-sectors'||mode==='cad')?'visible':'none');
  localStorage.setItem('dash-base12',mode);
  $('baseSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.base===mode));
@@ -304,8 +304,11 @@ async function loadGeoChunks(){
    geoLoadedT.add(k);
    try{const d=await getJSON('data/geo21/t-'+k+'.json?v='+V);
     for(const r of d.r){
-     const lon=r[0]/1e6,lat=r[1]/1e6,hs=Math.min(Math.max(r[4]/100,2.2),9);
-     const props={t:r[2],rot:-(r[3]/10),hs,col:r[5],lay:GEO_MANIFEST.layers[r[6]]||'',ha:r[7],va:r[8],xy:r[9]};
+     const lon=r[0]/1e6,lat=r[1]/1e6,hs=Math.max(r[4]/100,.3);
+     const lay=GEO_MANIFEST.layers[r[6]]||'';
+     const pri=(/COMMUNITY|MRMU|RMU#|EOS#|QAI\.BSP|FDR#|^B-|^B |TO CUSTOMER|SC#|^[XY]=/.test(r[2])||/SS_NUMBER|FEEDER_NUMBER|EOS_NUMBER|RMU|CORDINATES|COORDINATES|FEEDER_TEXT/.test(lay))?1:0;
+     const anch=(r[8]===3?'top':r[8]===1?'bottom':'')+(r[7]===1?(r[8]===3||r[8]===1?'':'center'):r[7]===2?((r[8]===3||r[8]===1)?'-right':'right'):((r[8]===3||r[8]===1)?'-left':'left'));
+     const props={t:r[2],rot:-(r[3]/10),hs,col:r[5],lay,ha:r[7],va:r[8],xy:r[9],pri,anch};
      const feat={type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},properties:props};
      if(/[\u0600-\u06ff]/.test(r[2])){props.img=geoArImage(r[2],r[5]);geoArFeats.push(feat);}
      else geoTextFeats.push(feat);}
@@ -346,18 +349,31 @@ function addGeoLayers(){
     'line-width':['interpolate',['linear'],['zoom'],12.5,.45,14,.6,16,.8,18,1,20,1.25],
     'line-opacity':['interpolate',['linear'],['zoom'],12.5,.5,14,.8,16,.92],
     ...(dash?{'line-dasharray':dashArr[dash]}:{})}},before);}
- const textSize=['*',['get','hs'],['interpolate',['linear'],['zoom'],14,1.05,16,1.9,18,3.1,20,4.8]];
- const anchor=['match',['get','ha'],1,'center',2,'right','left'];
+ const factor=['interpolate',['linear'],['zoom'],14,2.2,16,3.4,17.5,4.6,18,5.4,20,8];
+ const sizePri=['max',['interpolate',['linear'],['zoom'],14,8,16,10,17.5,12,18,13,20,16],
+   ['min',['interpolate',['linear'],['zoom'],14,18,16,22,17.5,26,18,28,20,34],['*',['get','hs'],factor]]];
+ const sizeNorm=['max',['interpolate',['linear'],['zoom'],14,6,16,7.5,17.5,9,18,10,20,13],
+   ['min',['interpolate',['linear'],['zoom'],14,14,16,17,17.5,20,18,22,20,28],['*',['get','hs'],factor]]];
+ const textPaint={'text-color':['get','col'],'text-halo-color':'rgba(0,0,0,.92)','text-halo-width':1.4,'text-opacity':1};
+ // النصوص الأصلية فوق الرموز والمسميات المختصرة حتى تُقرأ عند زوم المحطات
  if(!map.getLayer('geo-texts'))map.addLayer({id:'geo-texts',type:'symbol',source:'geo-texts',minzoom:14,
-  layout:{'text-field':['get','t'],'text-size':textSize,'text-font':['Open Sans Semibold'],
-   'text-rotate':['get','rot'],'text-rotation-alignment':'map','text-anchor':anchor,
+  filter:['==',['get','pri'],0],
+  layout:{'text-field':['get','t'],'text-size':sizeNorm,'text-font':['Open Sans Semibold'],
+   'text-rotate':['get','rot'],'text-rotation-alignment':'map','text-anchor':['get','anch'],
+   'text-allow-overlap':false,'text-ignore-placement':false,'text-padding':1,'symbol-sort-key':['-',0,['get','hs']]},
+  paint:textPaint});
+ if(!map.getLayer('geo-texts-pri'))map.addLayer({id:'geo-texts-pri',type:'symbol',source:'geo-texts',minzoom:14,
+  filter:['==',['get','pri'],1],
+  layout:{'text-field':['get','t'],'text-size':sizePri,'text-font':['Open Sans Semibold'],
+   'text-rotate':['get','rot'],'text-rotation-alignment':'map','text-anchor':['get','anch'],
    'text-allow-overlap':true,'text-ignore-placement':true,'text-padding':0},
-  paint:{'text-color':['get','col'],'text-halo-color':'rgba(0,0,0,.75)','text-halo-width':.9,'text-opacity':.96}});
+  paint:textPaint});
  if(!map.getLayer('geo-texts-ar'))map.addLayer({id:'geo-texts-ar',type:'symbol',source:'geo-texts-ar',minzoom:14,
-  layout:{'icon-image':['get','img'],'icon-size':['*',['get','hs'],['interpolate',['linear'],['zoom'],14,.16,16,.29,18,.47,20,.72]],
-   'icon-rotate':['get','rot'],'icon-rotation-alignment':'map','icon-anchor':anchor,
+  layout:{'icon-image':['get','img'],'icon-size':['max',['interpolate',['linear'],['zoom'],14,.42,16,.55,17.5,.68,18,.76,20,1],
+    ['min',1.5,['*',['get','hs'],['interpolate',['linear'],['zoom'],14,.16,16,.29,18,.47,20,.72]]]],
+   'icon-rotate':['get','rot'],'icon-rotation-alignment':'map','icon-anchor':['get','anch'],
    'icon-allow-overlap':true,'icon-ignore-placement':true},
-  paint:{'icon-opacity':.96}});
+  paint:{'icon-opacity':1}});
 }
 function applyGeoVisibility(){
  if(!map)return;
@@ -370,20 +386,28 @@ function applyGeoVisibility(){
    map.setFilter(id,['all',['==',['get','dash'],dash],['in',['get','grp'],['literal',groups]]]);}}
  const gt=$('ly-geo-texts'),gxy=$('ly-geo-xy');
  const showT=!gt||gt.checked,showXY=!gxy||gxy.checked;
- for(const id of ['geo-texts','geo-texts-ar']){
+ for(const [id,pri] of [['geo-texts',0],['geo-texts-pri',1],['geo-texts-ar',null]]){
   if(!map.getLayer(id))continue;
-  map.setLayoutProperty(id,'visibility',(showT||showXY)?'visible':'none');
-  const f=showT&&showXY?null:showT?['==',['get','xy'],0]:['==',['get','xy'],1];
-  map.setFilter(id,f);}
+  const hideNorm=pri===0&&(baseMode==='s2'||baseMode==='sat')&&map.getZoom()<16;
+  map.setLayoutProperty(id,'visibility',((showT||showXY)&&!hideNorm)?'visible':'none');
+  const parts=[];
+  if(pri!==null)parts.push(['==',['get','pri'],pri]);
+  if(!(showT&&showXY))parts.push(['==',['get','xy'],showT?0:1]);
+  map.setFilter(id,parts.length===0?null:parts.length===1?parts[0]:['all',...parts]);}
  // طبقات الكاد المختصرة تتراجع أمام هندسة GEO الكاملة عند الزوم العالي
  const z=map.getZoom(),geoOn=showLines&&geoLoadedL.size>0&&z>=13.5;
  for(const id of ['cad-parcel','cad-green','cad-building','cad-road'])
   if(map.getLayer(id))map.setLayoutProperty(id,'visibility',(!geoOn&&baseMode==='cad')?'visible':'none');
  // تخفيف المسميات فوق صورة الأقمار الحديثة عند البعد الواسع
- const thin=(baseMode==='s2'||baseMode==='sat')&&z<14;
+ const thin=(baseMode==='s2'||baseMode==='sat')&&z<15.5;
  const lb=$('ly-labels'),labelsOn=!lb||lb.checked;
  for(const id of ['eq-labels','tool-labels'])
   if(map.getLayer(id)&&!curFeeder)map.setLayoutProperty(id,'visibility',labelsOn&&!thin?'visible':'none');
+ const satWide=(baseMode==='s2'||baseMode==='sat')&&z<14;
+ for(const id of ['eq-icons','tool-icons'])
+  if(map.getLayer(id))map.setPaintProperty(id,'icon-opacity',satWide?.45:1);
+ if(map.getLayer('paths-oh'))map.setPaintProperty('paths-oh','line-opacity',satWide?.35:.8);
+ if(map.getLayer('paths-ug'))map.setPaintProperty('paths-ug','line-opacity',satWide?.35:.85);
 }
 
 function addDataLayers(){
