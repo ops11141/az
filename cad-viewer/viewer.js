@@ -145,6 +145,11 @@ let batchBounds;
 // Per-item bounds of visible geometry, used to fit the sheet itself rather
 // than a few stray entities far outside it.
 let fitSamples;
+// Sheet-body bounds locked in once the drawing is fully resolved. The Fit
+// button must restore exactly the framing that succeeded at load, so it
+// reuses this copy instead of recomputing bounds from live samples (which
+// could only drift if samples/canvas state changed after load).
+let sheetFitBounds;
 let lastFitCamera;
 let camera;
 let renderPending = false;
@@ -385,6 +390,7 @@ function resetViewer() {
   bounds = emptyBounds();
   batchBounds = [];
   fitSamples = [];
+  sheetFitBounds = undefined;
   lastFitCamera = undefined;
   camera = { scale: 1, x: 0, y: 0 };
   entityCount = 0;
@@ -1133,7 +1139,9 @@ async function resolveReferences(generation) {
 
 async function revealStages(generation, timing, summary) {
   if (!(await resolveReferences(generation)) || generation !== loadGeneration) return;
-  fitView();
+  // All references are resolved now: lock the sheet-body bounds so the
+  // initial framing and every later Fit press use identical bounds.
+  fitView({ lockSheet: true });
   for (let index = 1; index < STAGES.length; index += 1) {
     if (generation !== loadGeneration) return;
     const stage = STAGES[index];
@@ -1184,11 +1192,21 @@ async function revealStages(generation, timing, summary) {
     remainder: remainder ? t('unsupported', { count: remainder.toLocaleString() }) : '',
   });
   drawingComplete = true;
-  try { window.parent?.postMessage({ type: 'cad-viewer-ready' }, '*'); } catch { /* not embedded */ }
+  notifyParentReady();
   finishDrawingLoad();
   bindCanvasInteractions();
   openButton.disabled = false;
 }
+
+function notifyParentReady() {
+  try { window.parent?.postMessage({ type: 'cad-viewer-ready' }, '*'); } catch { /* not embedded */ }
+}
+
+// The embedding page may register its message listener after this viewer
+// already finished loading; answer its pings so readiness is never lost.
+window.addEventListener('message', (event) => {
+  if (event.data?.type === 'cad-viewer-ping' && drawingComplete) notifyParentReady();
+});
 
 function resize() {
   const ratio = Math.min(devicePixelRatio || 1, 2);
@@ -1251,19 +1269,48 @@ function robustFitBounds() {
   return candidate;
 }
 
-function fitView() {
+function fitView({ lockSheet = false } = {}) {
   if (activeRenderer === 'model') {
     modelViewer.fit();
     fitButton.disabled = false;
     return;
   }
-  if (!Number.isFinite(bounds.minX)) return;
-  const target = robustFitBounds();
+  if (!Number.isFinite(bounds?.minX)) return;
+  // One shared path for the initial framing and the Fit button: once the
+  // sheet bounds are locked, Fit restores that exact framing (recomputed
+  // only against the current canvas size), never a fresh bounds estimate.
+  let target = sheetFitBounds;
+  if (lockSheet || !target) {
+    target = robustFitBounds();
+    if (lockSheet) sheetFitBounds = { ...target };
+  }
+  // A Fit press must render the real drawing at the fitted camera, not a
+  // scaled fast-interaction preview of the previous camera, and the canvas
+  // bitmap must match its CSS size before framing against clientWidth.
+  interactionSequence += 1;
+  clearTimeout(wheelStopTimer);
+  if (fastInteractionActive) {
+    fastInteractionActive = false;
+    if (interactionStatusRestore) status.textContent = interactionStatusRestore;
+    interactionStatusRestore = '';
+  }
+  interactionCache = undefined;
+  interactionCacheCamera = undefined;
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const rect = canvas.getBoundingClientRect();
+  const bitmapWidth = Math.max(1, Math.round(rect.width * ratio));
+  const bitmapHeight = Math.max(1, Math.round(rect.height * ratio));
+  if (canvas.width !== bitmapWidth || canvas.height !== bitmapHeight) {
+    canvas.width = bitmapWidth;
+    canvas.height = bitmapHeight;
+  }
+  const viewWidth = canvas.clientWidth || rect.width;
+  const viewHeight = canvas.clientHeight || rect.height;
   const width = Math.max(target.maxX - target.minX, 1e-9);
   const height = Math.max(target.maxY - target.minY, 1e-9);
-  camera.scale = Math.min(canvas.clientWidth / width, canvas.clientHeight / height) * 0.92;
-  camera.x = canvas.clientWidth / 2 - (target.minX + target.maxX) / 2 * camera.scale;
-  camera.y = canvas.clientHeight / 2 + (target.minY + target.maxY) / 2 * camera.scale;
+  camera.scale = Math.min(viewWidth / width, viewHeight / height) * 0.92;
+  camera.x = viewWidth / 2 - (target.minX + target.maxX) / 2 * camera.scale;
+  camera.y = viewHeight / 2 + (target.minY + target.maxY) / 2 * camera.scale;
   lastFitCamera = { ...camera };
   fitButton.disabled = false;
   scheduleRender();
@@ -1458,7 +1505,7 @@ async function openCadBuffer(name, buffer) {
   setLoading(true);
   openedAt = performance.now();
   setStatus('reading', { name });
-  worker = new Worker('./parser-worker.js?v=20261220-fit-zoom-fix-1', { type: 'module' });
+  worker = new Worker('./parser-worker.js?v=20261220-fit-zoom-fix-2', { type: 'module' });
   worker.onmessage = ({ data }) => {
     if (generation !== loadGeneration) return;
     if (data.type === 'phase') setStatus(data.phase === 'decode' ? 'decoding' : 'initializingParser');

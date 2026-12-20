@@ -610,14 +610,14 @@ onclick="loadDatabase()"
 <div class="muted">قارئ DWG داخلي يعمل داخل الموقع نفسه، مع البحث داخل النصوص والتكبير والتحريك.</div>
 </div>
 <div class="drawing-actions">
-<a class="btn btn-light" href="cad-viewer/index.html?v=20261220-fit-zoom-fix-1&file=../cad/FINAL%20DISPATCH%20-%20UPDATE.dwg&open=cad" target="_blank" rel="noopener">فتح القارئ كاملًا</a>
+<a class="btn btn-light" href="cad-viewer/index.html?v=20261220-fit-zoom-fix-2&file=../cad/FINAL%20DISPATCH%20-%20UPDATE.dwg&open=cad" target="_blank" rel="noopener">فتح القارئ كاملًا</a>
 <a class="btn btn-green" href="cad/FINAL%20DISPATCH%20-%20UPDATE.dwg" target="_blank" rel="noopener">فتح ملف DWG</a>
 </div>
 </div>
 
 <div id="fullDrawingStatus" class="status">جاري تحميل قارئ DWG...</div>
 <div class="vector-drawing-viewport" style="height:75vh;min-height:520px">
-  <iframe id="vectorDrawingFrame" src="cad-viewer/index.html?v=20261220-fit-zoom-fix-1&file=../cad/FINAL%20DISPATCH%20-%20UPDATE.dwg&open=cad" title="قارئ DWG الداخلي" loading="eager" allow="fullscreen"></iframe>
+  <iframe id="vectorDrawingFrame" src="cad-viewer/index.html?v=20261220-fit-zoom-fix-2&file=../cad/FINAL%20DISPATCH%20-%20UPDATE.dwg&open=cad" title="قارئ DWG الداخلي" loading="eager" allow="fullscreen"></iframe>
 </div>
 <div class="drawing-help">استخدم مربع البحث داخل القارئ للعثور على F-8.13 أو أي نص موجود في الرسم. يدعم التكبير والتحريك على الكمبيوتر والجوال.</div>
 
@@ -1836,15 +1836,30 @@ function initVectorDrawing(){
     }
   };
 
-  frame.addEventListener("load",ready);
   // The embedded frame is the HTML DWG viewer, not an SVG document, so the
   // SVG probe above never succeeds; the viewer itself signals readiness.
+  // Register the listener first, then ping the viewer until it answers, so
+  // readiness is caught whether it finished before or after this script ran.
+  let viewerReady=false;
+  const pingViewer=()=>{
+    if(viewerReady) return;
+    try{ frame.contentWindow?.postMessage({type:"cad-viewer-ping"},"*"); }catch(_){}
+  };
   window.addEventListener("message",(event)=>{
+    if(event.source!==frame.contentWindow) return;
     if(event.data?.type==="cad-viewer-ready"){
+      viewerReady=true;
       if(fallback) fallback.hidden=true;
       setVectorStatus("✅ تم فتح الرسم. جاهز للبحث والتكبير.","status");
     }
   });
+  frame.addEventListener("load",()=>{ ready(); pingViewer(); });
+  pingViewer();
+  const pingTimer=setInterval(()=>{
+    if(viewerReady){ clearInterval(pingTimer); return; }
+    pingViewer();
+  },1000);
+  setTimeout(()=>clearInterval(pingTimer),180000);
 }
 function toggleDrawingExportMenu(){
   const menu=document.getElementById("drawingExportTopMenu");
@@ -2119,6 +2134,7 @@ document
    البداية
 ------------------------------------------ */
 
+initVectorDrawing();
 loadDatabase();
 
 </script>
