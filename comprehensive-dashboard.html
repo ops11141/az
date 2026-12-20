@@ -125,7 +125,7 @@ html[data-theme=dark] .maplibregl-ctrl-group button{filter:invert(.9)}
 </div>
 </div>
 <script>
-const V='20261220-dashboard-9';
+const V='20261220-dashboard-10';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null;
@@ -193,16 +193,18 @@ function addDataLayers(){
    paint:{'circle-color':'#0b7a55','circle-opacity':.88,'circle-stroke-color':'#fff','circle-stroke-width':2,
     'circle-radius':['step',['get','point_count'],13,50,16,300,20,1500,25]}});
  add({id:'cluster-count',type:'symbol',source:'eq',filter:['has','point_count'],
-   layout:{'text-field':['get','point_count_abbreviated'],'text-size':11.5,'text-allow-overlap':true,'text-ignore-placement':true,'text-font':['Open Sans Semibold','Noto Sans Regular']},
+   layout:{'text-field':['get','point_count_abbreviated'],'text-size':11.5,'text-allow-overlap':true,'text-ignore-placement':true,'text-font':['Open Sans Semibold']},
    paint:{'text-color':'#fff'}});
  add({id:'eq-icons',type:'symbol',source:'eq',filter:['!',['has','point_count']],
    layout:{'icon-image':['concat','ic-',['to-string',['get','ic']]],
-    'icon-size':['interpolate',['linear'],['zoom'],13,.62,16,.95,18,1.2],
+    'icon-size':['interpolate',['linear'],['zoom'],12,.5,14,.85,15,1.15,16,1.45,18,1.9,20,2.3],
     'icon-allow-overlap':true,'icon-ignore-placement':true},
    paint:{'icon-color':['get','col'],'icon-halo-color':'rgba(255,255,255,.9)','icon-halo-width':1.4}});
- add({id:'eq-labels',type:'symbol',source:'eq',minzoom:14,filter:['!',['has','point_count']],
-   layout:{'text-field':['get','n'],'text-size':12,'text-offset':[0,-1.55],'text-anchor':'bottom',
-    'text-font':['Open Sans Semibold','Noto Sans Regular'],'text-allow-overlap':false,'text-optional':true,'text-padding':2},
+ add({id:'eq-labels',type:'symbol',source:'eq',minzoom:14,filter:['all',['!',['has','point_count']],['!=',['get','n'],'']],
+   layout:{'text-field':['to-string',['get','n']],
+    'text-size':['interpolate',['linear'],['zoom'],14,12,16,13.5,18,15.5],
+    'text-offset':[0,-1.85],'text-anchor':'bottom',
+    'text-font':['Open Sans Semibold'],'text-allow-overlap':false,'text-optional':true,'text-padding':1},
    paint:{'text-color':'#ffffff','text-halo-color':'rgba(0,0,0,.75)','text-halo-width':1.6}});
  applyLayerToggles();
 }
@@ -213,7 +215,7 @@ function applyLayerToggles(){
  document.querySelectorAll('#layers input[data-k]').forEach(cb=>{
   const kinds=[...document.querySelectorAll('#layers input[data-k]:checked')].map(x=>x.dataset.k);
   if(map.getLayer('eq-icons'))map.setFilter('eq-icons',['all',['!',['has','point_count']],['in',['get','k'],['literal',kinds]]]);
-  if(map.getLayer('eq-labels'))map.setFilter('eq-labels',['all',['!',['has','point_count']],['in',['get','k'],['literal',kinds]]]);});
+  if(map.getLayer('eq-labels'))map.setFilter('eq-labels',['all',['!',['has','point_count']],['!=',['get','n'],''],['in',['get','k'],['literal',kinds]]]);});
  const vis=(id,on)=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility',on?'visible':'none');};
  const oh=$('ly-oh'),ug=$('ly-ug'),lb=$('ly-labels'),rest=$('ly-rest');
  const showRest=!curFeeder||(rest&&rest.checked);
