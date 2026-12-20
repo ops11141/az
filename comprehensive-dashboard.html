@@ -162,7 +162,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261220-dashboard-17';
+const V='20261221-dashboard-19';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
@@ -172,7 +172,7 @@ const KIND_LAYERS=[['محول','المحولات'],['محطة فرعية','ال�
 const BASES={
  sat:[['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}','Esri World Imagery'],
       ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}','Esri Reference']],
- streets:[['https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap contributors']],
+ streets:[['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}','Esri World Street Map']],
  dark:[['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}','Esri Dark Gray'],
        ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}','Esri Reference']]
 };
@@ -184,12 +184,13 @@ function styleFor(mode){
 function ensureBase(mode){if(mode==='cad'||!BASES[mode])return;
  BASES[mode].forEach((b,i)=>{const id=BASE_LAYERS[mode][i];
   if(!map.getSource(id))map.addSource(id,{type:'raster',tiles:[b[0]],tileSize:256,attribution:b[1]});
-  if(!map.getLayer(id))map.addLayer({id,type:'raster',source:id,paint:{'raster-fade-duration':0}},
+  if(!map.getLayer(id))map.addLayer({id,type:'raster',source:id,paint:{'raster-fade-duration':0,'raster-opacity':1}},
    map.getLayer('cad-parcel')?'cad-parcel':undefined);});}
 function setBase(mode){baseMode=mode;ensureBase(mode);
  for(const m of Object.keys(BASE_LAYERS))for(const id of BASE_LAYERS[m])
   if(map.getLayer(id))map.setLayoutProperty(id,'visibility',m===mode?'visible':'none');
  document.documentElement.dataset.theme='dark';
+ if(map.getLayer('bg'))map.setPaintProperty('bg','background-color',mode==='streets'?'#e9e5db':mode==='sat'?'#0a0f14':mode==='dark'?'#111111':'#050607');
  for(const id of CAD_LAYERS)if(map.getLayer(id))map.setLayoutProperty(id,'visibility',(id==='cad-outline'||id==='cad-sectors'||mode==='cad')?'visible':'none');
  localStorage.setItem('dash-base12',mode);
  $('baseSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.base===mode));}
