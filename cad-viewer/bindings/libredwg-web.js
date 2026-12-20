@@ -3594,6 +3594,9 @@ class LibreDwgConverter {
       }
       emit();
     };
+    // Send layer state (off/frozen/colour) before any entities so the
+    // viewer can honour hidden layers from the first batch.
+    onBatch({ kind: "layers", layers });
     for (const block of blocks) emitBlock(block);
     return {
       entityCount,

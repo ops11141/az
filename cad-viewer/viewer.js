@@ -150,6 +150,14 @@ let entityCount = 0;
 let unsupportedCount = 0;
 let unresolvedCount = 0;
 let layerColors;
+let hiddenLayerNames = new Set();
+// Sector-boundary geometry is hidden by default: in the dispatch drawing it
+// renders as a large magenta frame covering the middle of the sheet. Its
+// text labels stay visible/searchable, and the toolbar button can show the
+// boundary again (persisted, applied on reload).
+const SECTOR_BOUNDARY_LAYER = 'sector boundary';
+let showSectorBoundary = false;
+try { showSectorBoundary = localStorage.getItem('cadViewerShowSectorBoundary') === '1'; } catch { /* storage unavailable */ }
 let fontEngine;
 let loadGeneration = 0;
 let drag;
@@ -377,6 +385,7 @@ function resetViewer() {
   unsupportedCount = 0;
   unresolvedCount = 0;
   layerColors = new Map();
+  hiddenLayerNames = new Set(['defpoints']);
   firstPaintAt = 0;
   drawingComplete = false;
   interactionCache = undefined;
@@ -431,8 +440,18 @@ function aciToCss(index) {
 function colorStyleForEntity(entity) {
   if (Number.isFinite(entity.color)) return `rgb:${entity.color}`;
   if (entity.colorIndex === 0) return 'byblock';
-  if (entity.colorIndex === 256 || entity.colorIndex === 7 || entity.colorIndex == null) return `layer:${entity.layer || '0'}`;
+  // ACI 7 is explicit white/black, NOT ByLayer (256). Treating 7 as the
+  // layer colour painted white frame entities with their layer's magenta.
+  if (entity.colorIndex === 256 || entity.colorIndex == null) return `layer:${entity.layer || '0'}`;
   return `aci:${entity.colorIndex}`;
+}
+
+function isEntityHidden(entity, geometry = true) {
+  if (!entity || entity.isVisible === false) return true;
+  const layer = String(entity.layer || '0').trim().toLowerCase();
+  if (hiddenLayerNames.has(layer)) return true;
+  if (geometry && !showSectorBoundary && layer === SECTOR_BOUNDARY_LAYER) return true;
+  return false;
 }
 
 function inheritColorStyle(style, reference) {
@@ -767,6 +786,7 @@ function consumeBlockBatch(batch) {
   const block = ensureBlock(batch);
   for (const entity of batch.entities) {
     const stage = stageForEntity(entity);
+    if (isEntityHidden(entity, stage !== 'text')) continue;
     if (stage === 'reference' || entity.type === 'DIMENSION') {
       block.references.push(entity);
     } else if (stage === 'text') {
@@ -786,6 +806,7 @@ function consumeModelBatch(batch) {
   const directTexts = [];
   for (const entity of batch.entities) {
     const stage = stageForEntity(entity);
+    if (isEntityHidden(entity, stage !== 'text')) continue;
     if (stage === 'reference' || entity.type === 'DIMENSION') pendingReferences.push(entity);
     else if (stage === 'text') {
       const item = textFromEntity(entity);
@@ -811,6 +832,14 @@ function consumeModelBatch(batch) {
 }
 
 function consumeBatch(batch) {
+  if (batch.kind === 'layers') {
+    layerColors = new Map((batch.layers ?? []).map((layer) => [layer.name, layer]));
+    hiddenLayerNames = new Set(['defpoints']);
+    for (const layer of batch.layers ?? []) {
+      if (layer.off || layer.frozen) hiddenLayerNames.add(String(layer.name || '').trim().toLowerCase());
+    }
+    return;
+  }
   entityCount += batch.entities.length;
   if (batch.kind === 'block') consumeBlockBatch(batch);
   else consumeModelBatch(batch);
@@ -912,6 +941,7 @@ function materializeBlock(name, stack = new Set()) {
     texts: block.directTexts.map((item) => ({ ...item })),
   };
   for (const reference of block.references) {
+    if (isEntityHidden(reference)) continue;
     const childBlock = blocks.get(reference.name);
     const child = materializeBlock(reference.name, stack);
     if (!child || !childBlock) continue;
@@ -939,6 +969,7 @@ function materializeBlock(name, stack = new Set()) {
 }
 
 function appendReference(reference, chunkPaths, chunkBounds, chunkTexts) {
+  if (isEntityHidden(reference)) return;
   const sourceBlock = blocks.get(reference.name);
   const block = materializeBlock(reference.name);
   if (!block || !sourceBlock) {
@@ -990,6 +1021,7 @@ function prepareTopLevelPlacementCorrections() {
 
   const candidates = [];
   for (const reference of pendingReferences) {
+    if (isEntityHidden(reference)) continue;
     const box = transformedReferenceBounds(reference);
     if (!box) continue;
     const width = Math.max(0, box.maxX - box.minX);
@@ -1373,7 +1405,7 @@ async function openCadBuffer(name, buffer) {
   setLoading(true);
   openedAt = performance.now();
   setStatus('reading', { name });
-  worker = new Worker('./parser-worker.js', { type: 'module' });
+  worker = new Worker('./parser-worker.js?v=20261220-sector-frame-fix-1', { type: 'module' });
   worker.onmessage = ({ data }) => {
     if (generation !== loadGeneration) return;
     if (data.type === 'phase') setStatus(data.phase === 'decode' ? 'decoding' : 'initializingParser');
@@ -2090,6 +2122,19 @@ document.addEventListener('click', (event) => {
   const wrap = document.querySelector('.fast-cad-camera-wrap');
   if (wrap && !wrap.contains(event.target)) closeCameraMenu();
 });
+
+const sectorBoundaryButton = document.querySelector('#toolSectorButton');
+if (sectorBoundaryButton) {
+  const label = showSectorBoundary ? 'إخفاء حدود القطاع' : 'إظهار حدود القطاع';
+  sectorBoundaryButton.title = label;
+  sectorBoundaryButton.setAttribute('aria-label', label);
+  sectorBoundaryButton.setAttribute('aria-pressed', showSectorBoundary ? 'true' : 'false');
+  sectorBoundaryButton.classList.toggle('is-active', showSectorBoundary);
+  sectorBoundaryButton.addEventListener('click', () => {
+    try { localStorage.setItem('cadViewerShowSectorBoundary', showSectorBoundary ? '0' : '1'); } catch { /* storage unavailable */ }
+    window.location.reload();
+  });
+}
 
 applyLanguage();
 resetViewer();
