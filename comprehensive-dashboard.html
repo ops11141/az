@@ -65,6 +65,13 @@ html[data-theme=dark] .safety{background:#2b2410;color:#ecd9a0;border-color:#5c4
 .pop .acts a.go{background:#07583f;color:#fff;border-color:#07583f;font-weight:700}
 #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(238,243,241,.72);z-index:15;font-size:17px;font-weight:700;color:var(--brand);backdrop-filter:blur(2px)}
 #panelToggle{display:none}
+.nowrap{white-space:nowrap}
+html[data-theme=dark] .maplibregl-popup-content{background:var(--panel);color:var(--text)}
+html[data-theme=dark] .maplibregl-popup-tip{border-top-color:var(--panel);border-bottom-color:var(--panel)}
+html[data-theme=dark] .pop .acts button{background:var(--panel2);color:var(--text)}
+html[data-theme=dark] #loading{background:rgba(12,21,18,.72);color:#7fd6b2}
+html[data-theme=dark] .maplibregl-ctrl-group{background:var(--panel)}
+html[data-theme=dark] .maplibregl-ctrl-group button{filter:invert(.9)}
 @media(max-width:900px){
  header h1{font-size:17px}header .sub{display:none}
  #side{position:absolute;top:0;bottom:0;inset-inline-start:0;width:min(86vw,340px);transform:translateX(105%);transition:transform .25s;box-shadow:var(--shadow)}
@@ -82,7 +89,6 @@ html[data-theme=dark] .safety{background:#2b2410;color:#ecd9a0;border-color:#5c4
   <div><h1>اللوحة الشاملة</h1><div class="sub">شبكة حفر الباطن والقيصومة والذيبية والصداوي على الواقع</div></div>
   <div class="spacer"></div>
   <button class="hbtn" id="panelToggle">☰ اللوحة</button>
-  <button class="hbtn" id="themeBtn">🌙 داكن</button>
   <a class="hbtn" href="index.html">الرئيسية</a>
 </header>
 <div id="toolbar">
@@ -119,9 +125,9 @@ html[data-theme=dark] .safety{background:#2b2410;color:#ecd9a0;border-color:#5c4
 </div>
 </div>
 <script>
-const V='20261220-dashboard-8';
+const V='20261220-dashboard-9';
 const $=id=>document.getElementById(id);
-const fmt=n=>Number(n).toLocaleString('ar-SA');
+const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null;
 let curFeeder='', curStation='', baseMode='sat';
 const KIND_LAYERS=[['محول','المحولات'],['محطة فرعية','المحطات الفرعية'],['RMU','RMU'],['فيوز','الفيوزات'],['مفتاح ABS','مفاتيح ABS'],['قاطع/مفتاح EOS','قواطع EOS'],['عمود','الأعمدة'],['وصلة/لحام','الوصلات'],['منظم جهد','منظمات الجهد'],['مكثف','المكثفات'],['ريكلوزر','الريكلوزر'],['برج','الأبراج']];
@@ -132,8 +138,19 @@ const BASES={
  dark:[['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}','Esri Dark Gray'],
        ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}','Esri Reference']]
 };
-function styleFor(mode){return{version:8,sources:Object.fromEntries(BASES[mode].map((b,i)=>['base'+i,{type:'raster',tiles:[b[0]],tileSize:256,attribution:b[1]}])),
- layers:BASES[mode].map((b,i)=>({id:'base'+i,type:'raster',source:'base'+i}))};}
+const BASE_LAYERS={sat:['base-sat','base-sat-ref'],streets:['base-streets'],dark:['base-dark','base-dark-ref']};
+function styleFor(mode){const sources={},layers=[];
+ for(const m of Object.keys(BASES))BASES[m].forEach((b,i)=>{const id=BASE_LAYERS[m][i];
+  sources[id]={type:'raster',tiles:[b[0]],tileSize:256,attribution:b[1]};
+  layers.push({id,type:'raster',source:id,layout:{visibility:m===mode?'visible':'none'},
+   paint:{'raster-fade-duration':0}});});
+ return{version:8,glyphs:'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',sources,layers};}
+function setBase(mode){baseMode=mode;
+ for(const m of Object.keys(BASE_LAYERS))for(const id of BASE_LAYERS[m])
+  if(map.getLayer(id))map.setLayoutProperty(id,'visibility',m===mode?'visible':'none');
+ document.documentElement.dataset.theme=(mode==='dark')?'dark':'light';
+ localStorage.setItem('dash-base',mode);
+ $('baseSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.base===mode));}
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(u+' '+r.status);return r.json();}
 function feederMeta(id){for(const s of ST.numeric_stations.concat(ST.named_stations))for(const f of s.feeders)if(f.id===id)return{...f,stationName:s.name};return null;}
 function iconSVG(idx,color,size){const ic=ICONS.icons[idx];if(!ic)return'';
@@ -174,18 +191,18 @@ function addDataLayers(){
    paint:{'line-color':['get','col'],'line-width':3,'line-opacity':.75}});
  add({id:'clusters',type:'circle',source:'eq',filter:['has','point_count'],
    paint:{'circle-color':'#0b7a55','circle-opacity':.88,'circle-stroke-color':'#fff','circle-stroke-width':2,
-    'circle-radius':['step',['get','point_count'],17,50,22,300,28,1500,35]}});
+    'circle-radius':['step',['get','point_count'],13,50,16,300,20,1500,25]}});
  add({id:'cluster-count',type:'symbol',source:'eq',filter:['has','point_count'],
-   layout:{'text-field':['get','point_count_abbreviated'],'text-size':13,'text-font':['Open Sans Bold','Arial Unicode MS Bold']},
+   layout:{'text-field':['get','point_count_abbreviated'],'text-size':11.5,'text-allow-overlap':true,'text-ignore-placement':true,'text-font':['Open Sans Semibold','Noto Sans Regular']},
    paint:{'text-color':'#fff'}});
  add({id:'eq-icons',type:'symbol',source:'eq',filter:['!',['has','point_count']],
    layout:{'icon-image':['concat','ic-',['to-string',['get','ic']]],
     'icon-size':['interpolate',['linear'],['zoom'],13,.62,16,.95,18,1.2],
     'icon-allow-overlap':true,'icon-ignore-placement':true},
    paint:{'icon-color':['get','col'],'icon-halo-color':'rgba(255,255,255,.9)','icon-halo-width':1.4}});
- add({id:'eq-labels',type:'symbol',source:'eq',minzoom:15,filter:['!',['has','point_count']],
+ add({id:'eq-labels',type:'symbol',source:'eq',minzoom:14,filter:['!',['has','point_count']],
    layout:{'text-field':['get','n'],'text-size':12,'text-offset':[0,-1.55],'text-anchor':'bottom',
-    'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-allow-overlap':false},
+    'text-font':['Open Sans Semibold','Noto Sans Regular'],'text-allow-overlap':false,'text-optional':true,'text-padding':2},
    paint:{'text-color':'#ffffff','text-halo-color':'rgba(0,0,0,.75)','text-halo-width':1.6}});
  applyLayerToggles();
 }
@@ -198,16 +215,20 @@ function applyLayerToggles(){
   if(map.getLayer('eq-icons'))map.setFilter('eq-icons',['all',['!',['has','point_count']],['in',['get','k'],['literal',kinds]]]);
   if(map.getLayer('eq-labels'))map.setFilter('eq-labels',['all',['!',['has','point_count']],['in',['get','k'],['literal',kinds]]]);});
  const vis=(id,on)=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility',on?'visible':'none');};
- const oh=$('ly-oh'),ug=$('ly-ug'),lb=$('ly-labels');
- if(oh){vis('paths-oh',oh.checked);vis('fpath-oh',oh.checked);}
- if(ug){vis('paths-ug',ug.checked);vis('fpath-ug',ug.checked);vis('paths-other',ug.checked);}
+ const oh=$('ly-oh'),ug=$('ly-ug'),lb=$('ly-labels'),rest=$('ly-rest');
+ const showRest=!curFeeder||(rest&&rest.checked);
+ const dim=!!curFeeder&&showRest;
+ const op=(id,v)=>{if(map.getLayer(id))map.setPaintProperty(id,'line-opacity',v);};
+ if(oh){vis('paths-oh',oh.checked&&showRest);vis('fpath-oh',oh.checked);op('paths-oh',dim?.16:.85);}
+ if(ug){vis('paths-ug',ug.checked&&showRest);vis('fpath-ug',ug.checked);
+  vis('paths-other',ug.checked&&showRest);op('paths-ug',dim?.16:.9);op('paths-other',dim?.1:.55);}
  if(lb)vis('eq-labels',lb.checked);
 }
 function setStatus(html){$('status').innerHTML=html;}
 function showAll(){
  curFeeder='';$('feederSel').value='';$('eqList').style.display='none';
  map.getSource('eq').setData(eqFeatures(''));
- map.getSource('fpath').setData({type:'FeatureCollection',features:[]});
+ map.getSource('fpath').setData({type:'FeatureCollection',features:[]});applyLayerToggles();
  setStatus(`تعرض الخريطة الشبكة كاملة: <b>${fmt(EQ.rows.length)}</b> معدة برموزها الحقيقية، منها <b>${fmt(EQ.linked)}</b> مربوطة بمغذٍّ رسمي ملوّنة بلونه. كبّر لترى الرموز والمسميات، واضغط أي معدة لبياناتها وزر الذهاب لموقعها.`);
  map.flyTo({center:[45.96,28.43],zoom:11});
 }
@@ -225,11 +246,12 @@ async function showFeeder(id){
  const all=pts.concat(feats.flatMap(f=>f.geometry.coordinates));
  if(all.length){const b=all.reduce((b,c)=>b.extend(c),new maplibregl.LngLatBounds(all[0],all[0]));
   map.fitBounds(b,{padding:56,maxZoom:16});}
- setStatus(`<span class="dot" style="background:${meta.color}"></span><b>${meta.name}</b> (${id}) من ${meta.stationName}<br>
+ applyLayerToggles();
+ setStatus(`<span class="dot" style="background:${meta.color}"></span><span class="nowrap"><b>${meta.name}</b> (${id})</span> من <span class="nowrap">${meta.stationName}</span><br>
   يعرض <b>${fmt(eq.features.length)}</b> معدة مربوطة رسميًا برموزها الحقيقية، ومساره من خطوط رسم geo المتصلة بمعداته: هوائي متصل <b>${fp.oh_km}</b> كم، وأرضي متقطع <b>${fp.ug_km}</b> كم${fp.other_km?`، وصريح الطبقة غير مذكور النوع <b>${fp.other_km}</b> كم`:''}، بلون المغذي.`);
  const list=$('eqList');list.style.display='block';
  list.innerHTML=eq.features.slice(0,300).map(f=>`<button data-i="${f.properties.i}">${f.properties.k} ${f.properties.n||'بلا رقم'}${f.properties.c?' • '+f.properties.c+' ك.ف.أ':''}</button>`).join('')
-  +(eq.features.length>300?`<div class="small">وأول 300 معدة معروضة في القائمة من ${fmt(eq.features.length)}</div>`:'');
+  +(eq.features.length>300?`<div class="small">وأول ${fmt(300)} معدة معروضة في القائمة من ${fmt(eq.features.length)}</div>`:'');
  list.querySelectorAll('button').forEach(b=>b.onclick=()=>openEq(+b.dataset.i,true));
 }
 function openEq(i,fly){
@@ -248,50 +270,41 @@ function openEq(i,fly){
 function buildUI(){
  const ss=$('stationSel');
  for(const s of ST.numeric_stations.concat(ST.named_stations)){
-  const o=document.createElement('option');o.value=s.name;o.textContent=`${s.name} (${s.feeders.length} مغذيًا)`;ss.appendChild(o);}
+  const o=document.createElement('option');o.value=s.name;o.textContent=`${s.name} (${fmt(s.feeders.length)} مغذيًا)`;ss.appendChild(o);}
  const fillFeeders=station=>{
   const fs=$('feederSel');fs.innerHTML='<option value="">كل المغذيات</option>';
   for(const s of ST.numeric_stations.concat(ST.named_stations)){
    if(station&&s.name!==station)continue;
    const g=document.createElement('optgroup');g.label=s.name;
    for(const f of s.feeders){const o=document.createElement('option');o.value=f.id;
-    o.textContent=`${f.id} — ${f.name} (${f.linked} معدة)`;g.appendChild(o);}
+    o.textContent=`${f.id} — ${f.name} (${fmt(f.linked)} معدة)`;g.appendChild(o);}
    fs.appendChild(g);}};
  fillFeeders('');
  ss.onchange=()=>{curStation=ss.value;fillFeeders(curStation);
   if(curStation){const s=ST.numeric_stations.concat(ST.named_stations).find(x=>x.name===curStation);
-   setStatus(`<b>${s.name}</b>: ${s.feeders.length} مغذيًا خارجًا منها، مجموع معداتها المربوطة رسميًا <b>${fmt(s.feeders.reduce((a,f)=>a+f.linked,0))}</b>. اختر مغذيًا لعرض معداته ومساره على الخريطة.`);}
+   setStatus(`<b>${s.name}</b>: ${fmt(s.feeders.length)} مغذيًا خارجًا منها، مجموع معداتها المربوطة رسميًا <b>${fmt(s.feeders.reduce((a,f)=>a+f.linked,0))}</b>. اختر مغذيًا لعرض معداته ومساره على الخريطة.`);}
   else showAll();};
  $('feederSel').onchange=e=>{if(e.target.value)showFeeder(e.target.value);else showAll();};
  $('allBtn').onclick=()=>{ss.value='';fillFeeders('');showAll();};
  $('locateBtn').onclick=()=>navigator.geolocation&&navigator.geolocation.getCurrentPosition(
   p=>map.flyTo({center:[p.coords.longitude,p.coords.latitude],zoom:15}),
   ()=>setStatus('تعذر تحديد موقعك، تحقق من إذن الموقع في المتصفح.'));
- $('baseSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{
-  baseMode=b.dataset.base;
-  $('baseSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
-  const center=map.getCenter(),zoom=map.getZoom();
-  map.setStyle(styleFor(baseMode));
-  map.once('style.load',async()=>{await registerIcons();addDataLayers();
-   if(curFeeder)showFeeder(curFeeder);map.jumpTo({center,zoom});});});
+ $('baseSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>setBase(b.dataset.base));
  const layers=$('layers');
  layers.innerHTML=KIND_LAYERS.map(([k,label])=>`<label class="layer"><input type="checkbox" data-k="${k}" checked> ${label}</label>`).join('')
   +`<label class="layer"><input type="checkbox" id="ly-oh" checked> ━━ خطوط هوائية (متصلة)</label>
     <label class="layer"><input type="checkbox" id="ly-ug" checked> ┄┄ كابلات أرضية (متقطعة)</label>
-    <label class="layer"><input type="checkbox" id="ly-labels" checked> 🏷️ المسميات فوق الرموز</label>`;
+    <label class="layer"><input type="checkbox" id="ly-labels" checked> 🏷️ المسميات فوق الرموز</label>
+    <label class="layer"><input type="checkbox" id="ly-rest"> إظهار بقية الشبكة باهتة عند اختيار مغذٍّ</label>`;
  layers.querySelectorAll('input').forEach(cb=>cb.onchange=applyLayerToggles);
  const legendItems=EQ.legend.map(l=>`<div class="li">${iconSVG(l.ic,'#0b7a55',26)} ${l.label}</div>`).join('');
  $('legend').innerHTML=legendItems
   +`<div class="li"><span class="sw"></span> خط هوائي متصل</div>
     <div class="li"><span class="sw dash"></span> كابل أرضي متقطع</div>`;
  $('stats').innerHTML=EQ.stats.map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
- $('sourceNote').textContent=EQ.sourceNote;
+ $('sourceNote').textContent=EQ.sourceNote+' حدود درجات اللون الظاهرة أحيانًا بين بلاطات الأقمار من مصدر صور Esri نفسه، إذ تجمع الصورة من لقطات مختلفة التواريخ، وليست من بيانات الشبكة.';
  $('panelToggle').onclick=()=>$('side').classList.toggle('open');
- const themeBtn=$('themeBtn');
- const setTheme=t=>{document.documentElement.dataset.theme=t;localStorage.setItem('dash-theme',t);
-  themeBtn.textContent=t==='dark'?'☀️ فاتح':'🌙 داكن';};
- setTheme(localStorage.getItem('dash-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
- themeBtn.onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+ setBase(localStorage.getItem('dash-base')||'sat');
  buildSearch();
 }
 function buildSearch(){
@@ -304,7 +317,7 @@ function buildSearch(){
   const qn=q.replace(/\s+/g,'').toLowerCase(), out=[];
   for(const s of ST.numeric_stations.concat(ST.named_stations))for(const f of s.feeders){
    if(f.id.replace(/\s/g,'').toLowerCase()===qn||f.id.toLowerCase().includes(qn)||f.name.includes(q)||s.name.includes(q))
-    out.push({t:'f',id:f.id,label:`🔌 ${f.name} (${f.id}) — ${s.name} • ${f.linked} معدة مربوطة`});}
+    out.push({t:'f',id:f.id,label:`🔌 ${f.name} (${f.id}) — ${s.name} • ${fmt(f.linked)} معدة مربوطة`});}
   const seen=new Set();
   for(let i=0;i<EQ.rows.length&&out.length<40;i++){const r=EQ.rows[i];
    if(r[3]&&r[3].toLowerCase()===qn&&!seen.has(i)){seen.add(i);
