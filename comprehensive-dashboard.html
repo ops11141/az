@@ -19,7 +19,7 @@ main{max-width:1200px;margin:auto;padding:16px}
 label{font-weight:700;display:block;margin-bottom:6px}input,select{width:100%;padding:13px;border:1px solid var(--border);border-radius:12px;font-size:16px;background:var(--input);color:var(--text)}
 button{background:#07583f;color:#fff;border:0;border-radius:12px;padding:13px 18px;font-weight:800;cursor:pointer;font-size:15px}button.secondary{background:var(--nav);color:var(--text)}
 #map{height:68vh;min-height:480px;border-radius:20px;overflow:hidden;border:1px solid var(--border)}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:var(--soft);border-radius:16px;padding:14px;text-align:center}.stat b{display:block;font-size:24px;color:#1d9e75}.stat span{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.stat{background:var(--soft);border-radius:16px;padding:14px;text-align:center}.stat b{display:block;font-size:24px;color:#1d9e75}.stat span{color:var(--muted)}
 .layers{display:flex;flex-wrap:wrap;gap:8px}.layers label{background:var(--soft);border-radius:999px;padding:8px 12px;margin:0;font-weight:600;cursor:pointer}.layers input{width:auto}
 #status{line-height:1.9;color:var(--muted)}.note{background:var(--note);border:1px solid var(--note-border);border-radius:14px;padding:12px;line-height:1.9}
 #results{display:grid;gap:8px;margin-top:10px}.result{border:1px solid var(--border);border-radius:14px;padding:12px;cursor:pointer;background:var(--result)}.result:hover{background:var(--soft)}
@@ -32,12 +32,12 @@ footer{text-align:center;color:var(--muted);padding:24px;line-height:1.9}
 <body>
 <header><h1>🗺️ اللوحة الشاملة</h1><p>خريطة الشبكة الكهربائية على الواقع: حفر الباطن والقيصومة والذيبية والصداوي والقرى التابعة، بإحداثيات الرسم الفعلية</p></header>
 <nav>
-<a href="index.html">الرئيسية</a><a href="equipment.html">مواقع المعدات</a><a href="meters.html">مواقع العدادات</a><a href="feeders.html?v=20261220-sector-hidden-default-1">مواقع المغذيات</a><a href="comprehensive-dashboard.html?v=20261220-dashboard-6">اللوحة الشاملة</a>
+<a href="index.html">الرئيسية</a><a href="equipment.html">مواقع المعدات</a><a href="meters.html">مواقع العدادات</a><a href="feeders.html?v=20261220-sector-hidden-default-1">مواقع المغذيات</a><a href="comprehensive-dashboard.html?v=20261220-dashboard-7">اللوحة الشاملة</a>
 <button id="themeBtn" type="button">🌙 الوضع الداكن</button>
 </nav>
 <main>
 <section class="panel">
-<p class="note" style="font-size:17px;font-weight:800">⚠️ تنبيه سلامة: ربط المعدات بالمغذيات من ملف FINAL DISPATCH وحده، من صف المغذي في المخطط الأحادي للمحطة، وحسم محمد أن محول 18619 على مغذي 5.15. المعدة غير المربوطة في الملف تغذيتها غير مؤكدة، فلا تعتمد عليها للتشغيل، ولا يوجد أي استنتاج.</p>
+<p class="note" style="font-size:17px;font-weight:800">⚠️ تنبيه سلامة: ربط المعدات بالمغذيات من ملف FINAL DISPATCH وحده، من صف المغذي في المخطط الأحادي للمحطة، وحسم محمد أن محول 18619 على مغذي 5.15. المعدة غير المربوطة في الملف تغذيتها غير مؤكدة، فلا تعتمد عليها للتشغيل، ولا يوجد أي استنتاج. دُمجت الرسمتان: إحداثيات ومسارات وطبقات geo مع محطات ومغذيات FINAL، ولكل مغذٍّ لون ثابت على معداته المربوطة، وغير المربوط رمادي محايد، والمعدات برموزها لا دوائر: المثلث محول هوائي والمستطيل محول أرضي. الخطوط الهوائية متصلة والكابلات الأرضية متقطعة.</p>
 <div class="controls">
 <div><label for="search">ابحث برقم معدة أو محطة.مغذٍّ أو اسم، مثال 18619 أو 8.12 أو القيصومة المتنقلة</label><input id="search" placeholder="اكتب رقم المعدة أو 8.12 أو اسم المغذي ثم اضغط بحث"></div>
 <div><label for="feederSelect">المحطات والمغذيات الخارجة منها (من تسميات ملف FINAL DISPATCH)</label><select id="feederSelect"><option value="">اختر محطة ومغذيًا…</option></select></div>
@@ -51,29 +51,37 @@ footer{text-align:center;color:var(--muted);padding:24px;line-height:1.9}
 <section class="panel"><div id="map"></div></section>
 
 <section class="panel"><h2>المحطات والمغذيات الخارجة منها</h2>
-<p class="note">من تسميات ملف FINAL DISPATCH الصريحة وقاعدة محمد: الرقم قبل النقطة محطة وبعدها مغذٍّ، مثل 8.12 محطة 8 مغذي 12، وبعض المغذيات باسم واضح مثل القيصومة المتنقلة. اختيار مغذٍّ يعرض معداته المربوطة من الملف فقط على الخريطة ملوّنة بلونه، مع عددها. المغذي الذي لا معدات مربوطة له في الاستخراج يقول ذلك صراحة.</p>
+<p class="note">من تسميات ملف FINAL DISPATCH الصريحة وقاعدة محمد: الرقم قبل النقطة محطة وبعدها مغذٍّ، مثل 8.12 محطة 8 مغذي 12، وبعض المغذيات باسم واضح مثل القيصومة المتنقلة. اختيار مغذٍّ يعرض معداته المربوطة من الملف فقط على الخريطة برموزها وبلونه الثابت، مع عددها، ومساراته الصريحة التسمية في geo إن وجدت. المغذي الذي لا معدات مربوطة له في الاستخراج يقول ذلك صراحة. لوحة القيصومة المتنقلة Q.MOB قُرئت بصفوفها H03 إلى H06، وBSP وQPP بقيتا غير مقروءتين لتداخل أعمدتهما.</p>
 <div id="stationTree">جاري تحميل المحطات والمغذيات…</div></section>
+
+<section class="panel"><h2>دليل الرموز والألوان والمسارات</h2>
+<div class="layers" style="font-size:16px;line-height:2">
+<span>▲ محول هوائي (مثلث)</span><span>▭ محول أرضي (مستطيل)</span><span>▣ محطة فرعية</span><span>◆ RMU</span><span>⋈ فيوز</span><span>╱ مفتاح ABS</span><span>☒ قاطع/مفتاح EOS</span><span>⊕ عمود</span><span>◇ وصلة/لحام</span><span>⬟ منظم جهد</span><span>⏸ مكثف</span><span>⬢ ريكلوزر</span><span>⏢ برج</span><span>⬡؟ رمز محول غير معروف بانتظار تعريف محمد</span>
+</div>
+<p class="note">لون الرمز هو لون مغذيه الرسمي من ملف FINAL DISPATCH، ولكل مغذٍّ لون ثابت مميز يظهر بجانب اسمه في شجرة المحطات وعند اختياره. المعدة غير المربوطة أو الملتبسة رمادية محايدة لا توهم بانتماء. المثلث والمستطيل بقاعدة محمد من رموز الرسومات، وبقية الأشكال رموز مميزة لكل نوع مصرّح بها هنا لا ادعاء أنها نسخ حرفية من البلوك. <b>مسارات الخطوط الهوائية خطوط متصلة ━، والكابلات الأرضية خطوط متقطعة ┄</b>، في عرض الكل وعند اختيار محطة أو مغذٍّ، وبألوان المغذيات حيث ثبتت نسبتها صراحة باسم طبقتها في geo وإلا بألوان الأنواع: الهوائي أزرق والأرضي أحمر.</p>
+</section>
 
 <section class="panel">
 <h2>طبقات الخريطة</h2>
 <div class="layers" id="layerToggles"><label><input type="checkbox" id="labelsToggle" checked> 🏷️ المسميات فوق النقاط</label></div>
-<p class="note">⚠️ تنبيه سلامة: لا تعتمد على هذه اللوحة لمعرفة تغذية معدة أو تشغيلها. المعدات والمسارات معروضة بإحداثياتها من الرسم، وربط المعدة بمغذيها من صف المغذي في المخطط الأحادي بملف FINAL DISPATCH وحده، والمسارات لا تنسب لأي مغذٍّ. ما ليس مربوطًا في الملف غير مؤكد ولا يعتمد عليه للتشغيل. تصنيف المعدة من طبقة الرسم والبلوك، والمثلث محول هوائي والمستطيل محول أرضي كما قال محمد، والقدرة والأرقام من أقرب نص في رسم الخريطة وبقيت كما هي بقراره.</p>
+<p class="note">⚠️ تنبيه سلامة: لا تعتمد على هذه اللوحة لمعرفة تغذية معدة أو تشغيلها. المعدات والمسارات معروضة بإحداثياتها من الرسم، وربط المعدة بمغذيها من صف المغذي في المخطط الأحادي بملف FINAL DISPATCH وحده، والمسارات لا تنسب لأي مغذٍّ إلا حيث اسم طبقتها في geo صريح بمحطة-مغذٍّ، وهي 279 مقطعًا فقط من 26,279. ما ليس مربوطًا في الملف غير مؤكد ولا يعتمد عليه للتشغيل. تصنيف المعدة من طبقة رسم geo والبلوك، والمثلث محول هوائي والمستطيل محول أرضي كما قال محمد، والقدرة والأرقام من أقرب نص في رسم geo وبقيت كما هي بقراره. معدات FINAL فقط بلا إحداثية في geo قابلة للبحث ولا تظهر على الخريطة.</p>
 </section>
 
 <section class="panel"><div class="stats">
 <div class="stat"><b id="statEquipment">…</b><span>معدة على الخريطة</span></div>
 <div class="stat"><b id="statTransformers">…</b><span>محول</span></div>
 <div class="stat"><b id="statPaths">…</b><span>مقطع خط وكابل</span></div>
-<div class="stat"><b id="statFeeders">…</b><span>معدة مربوطة بمغذٍّ من الملف</span></div>
+<div class="stat"><b id="statFeeders">…</b><span>معدة موحدة ومربوطة بمغذٍّ</span></div>
+<div class="stat"><b id="statFinalOnly">…</b><span>رقم من FINAL فقط بلا إحداثية geo</span></div>
 </div></section>
 </main>
 <footer>قسم الصيانة • اللوحة الشاملة • البيانات مستخرجة من خريطة الشبكة الكهربائية بإحداثياتها الفعلية</footer>
 <script src="https://unpkg.com/maplibre-gl@5.13.0/dist/maplibre-gl.js"></script>
 <script>
-const V='20261220-dashboard-6';
+const V='20261220-dashboard-7';
 const KINDS={'محول':'#e67e22','محطة فرعية':'#c0392b','RMU':'#8e44ad','فيوز':'#d4ac0d','مفتاح ABS':'#2471a3','قاطع/مفتاح EOS':'#16a085','عمود':'#7d6608','وصلة/لحام':'#95a5a6','منظم جهد':'#ba4a00','مكثف':'#1abc9c','ريكلوزر':'#6c3483','برج':'#566573'};
 const PATH_GROUPS={'overhead':['خطوط هوائية','#2471a3'],'underground':['كابلات أرضية','#c0392b'],'other':['مسارات أخرى','#7d6608']};
-let equipment=null,paths=null,map=null,stationsData=null;
+let equipment=null,paths=null,map=null,stationsData=null,finalOnly=null;
 const $=id=>document.getElementById(id);
 function isDark(){return document.documentElement.dataset.theme==='dark'}
 function applyTheme(){
@@ -85,25 +93,26 @@ function applyTheme(){
 $('themeBtn').onclick=()=>{const next=isDark()?'light':'dark';document.documentElement.dataset.theme=next;try{localStorage.setItem('dashboard-theme',next)}catch(e){}applyTheme()};
 applyTheme();
 async function load(){
- const [eq,st,pa]=await Promise.all([
+ const [eq,st,fo,pa]=await Promise.all([
   fetch('data/dashboard-equipment.json?v='+V).then(r=>r.json()),
   fetch('data/dashboard-stations.json?v='+V).then(r=>r.json()).catch(()=>null),
+  fetch('data/dashboard-final-only.json?v='+V).then(r=>r.json()).catch(()=>null),
   Promise.all([1,2,3,4].map(i=>fetch('data/dashboard-paths-'+i+'.json?v='+V).then(r=>r.json()))).then(parts=>({type:'FeatureCollection',features:parts.flatMap(x=>x.features)}))]);
- equipment=eq;paths=pa;stationsData=st;buildStations();
+ equipment=eq;paths=pa;stationsData=st;finalOnly=fo;buildStations();$('statFinalOnly').textContent=(fo?fo.count:0).toLocaleString('ar');
  const priority={'محطة فرعية':0,'محول':1,'RMU':2,'قاطع/مفتاح EOS':3,'مفتاح ABS':4,'فيوز':5};
  equipment.features.forEach(f=>{f.properties.pr=priority[f.properties.k]??9});
  $('statEquipment').textContent=eq.features.length.toLocaleString('ar');
  $('statTransformers').textContent=eq.features.filter(f=>f.properties.k==='محول').length.toLocaleString('ar');
  $('statPaths').textContent=pa.features.length.toLocaleString('ar');
  buildToggles();initMap();
- $('status').textContent='الخريطة جاهزة. اضغط أي معدة لعرض بياناتها وزر الذهاب لموقعها، أو ابحث برقم معدة أو 8.12 أو اسم مغذٍّ. المربوطة بمغذٍّ من الملف تظهر مغذيها في بطاقتها، وغير المربوطة تقول ذلك صراحة.';
+ $('status').textContent='الخريطة جاهزة. المعدات برموزها وبلون مغذيها الرسمي، وغير المربوطة رمادية. الخطوط الهوائية متصلة والكابلات الأرضية متقطعة. اضغط أي معدة أو ابحث برقمها أو 8.12 أو اسم مغذٍّ.';
 }
 
 function allFeeders(){
  if(!stationsData)return[];
  const out=[];
- (stationsData.numeric_stations||[]).forEach(s=>s.feeders.forEach(f=>out.push({id:f.id,name:f.name,station:s.name,stationNum:s.station,feederNum:f.feeder,count:f.count,raw:f.raw,linked:f.linked||0})));
- (stationsData.named_stations||[]).forEach(s=>s.feeders.forEach(f=>out.push({id:f.id,name:f.name,station:s.name,count:f.count,raw:f.raw,linked:f.linked||0})));
+ (stationsData.numeric_stations||[]).forEach(s=>s.feeders.forEach(f=>out.push({id:f.id,name:f.name,station:s.name,stationNum:s.station,feederNum:f.feeder,count:f.count,raw:f.raw,linked:f.linked||0,color:f.color||'#8a8f8c',pathSegments:f.path_segments||0})));
+ (stationsData.named_stations||[]).forEach(s=>s.feeders.forEach(f=>out.push({id:f.id,name:f.name,station:s.name,count:f.count,raw:f.raw,linked:f.linked||0,color:f.color||'#8a8f8c',pathSegments:f.path_segments||0})));
  return out;
 }
 function buildStations(){
@@ -121,71 +130,96 @@ function buildStations(){
    s.feeders.forEach(f=>{const o=document.createElement('option');o.value=f.id;o.textContent=f.id;g.appendChild(o)});
    sel.appendChild(g);
   });
-  $('stationTree').innerHTML=[...(stationsData.numeric_stations||[]),...(stationsData.named_stations||[])].map(s=>'<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:800">'+s.name+' — '+s.feeders.length+' مغذيًا خارجًا منها</summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+s.feeders.map(f=>'<button type="button" class="secondary" data-feeder="'+f.id+'">'+f.id+(f.linked?' ('+f.linked+')':'')+'</button>').join('')+'</div></details>').join('');
+  $('stationTree').innerHTML=[...(stationsData.numeric_stations||[]),...(stationsData.named_stations||[])].map(s=>'<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:800">'+s.name+' — '+s.feeders.length+' مغذيًا خارجًا منها</summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+s.feeders.map(f=>'<button type="button" class="secondary" data-feeder="'+f.id+'"><span style="color:'+(f.color||'#8a8f8c')+'">●</span> '+f.id+(f.linked?' ('+f.linked+')':'')+'</button>').join('')+'</div></details>').join('');
   document.querySelectorAll('[data-feeder]').forEach(b=>b.onclick=()=>{sel.value=b.dataset.feeder;showFeeder(b.dataset.feeder)});
  }
  sel.onchange=()=>{if(sel.value)showFeeder(sel.value)};
 }
-function feederColor(id){let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))%360;return 'hsl('+h+',75%,45%)'}
+function feederColor(id){const f=allFeeders().find(x=>x.id===id);return f?f.color:'#8a8f8c'}
 function feederLabel(p){return p.f?('مربوط على مغذي: '+p.f+' (من ملف FINAL DISPATCH)'):'المغذي: غير مربوط في ملف FINAL DISPATCH'}
 function showFeeder(id){
  const f=allFeeders().find(x=>x.id===id);if(!f)return;
  const title=f.stationNum?('محطة '+f.stationNum+'، مغذي '+f.feederNum+' ('+f.id+')'):(f.station+' — '+f.id);
  const feats=equipment?equipment.features.filter(e=>e.properties.f===id):[];
+ const pathFeats=paths?paths.features.filter(e=>e.properties.f===id):[];
  const col=feederColor(id);
  if(map&&map.getSource('equipment')){
-  setData(feats,[]);
-  if(map.getLayer('equipment'))map.setPaintProperty('equipment','circle-color',col);
+  setData(feats,pathFeats);
   if(map.getLayer('clusters'))map.setPaintProperty('clusters','circle-color',col);
-  fitTo(feats.map(e=>e.geometry.coordinates));
+  fitTo([...feats.map(e=>e.geometry.coordinates),...pathFeats.flatMap(e=>e.geometry.coordinates)]);
  }
- $('status').innerHTML='<span style="color:'+col+'">●</span> '+title+': يعرض '+feats.length.toLocaleString('ar')+' معدة مربوطة من ملف FINAL DISPATCH فقط، ملوّنة بلون المغذي. المسارات لا تنسب لهذا المغذي فلا تعرض في هذا العرض.';
+ $('status').innerHTML='<span style="color:'+col+'">●</span> '+title+': يعرض '+feats.length.toLocaleString('ar')+' معدة مربوطة من ملف FINAL DISPATCH فقط، برموزها وبلون المغذي الثابت'+(pathFeats.length?'، و'+pathFeats.length.toLocaleString('ar')+' مقطع مسار صريح التسمية لهذا المغذي في geo، الهوائي متصل والأرضي متقطع':'. لا مسارات صريحة التسمية لهذا المغذي في geo فلا تعرض مسارات على أنها مساراته')+'.';
  $('results').innerHTML=feats.length?feats.slice(0,50).map((h,i)=>'<div class="result" data-fi="'+i+'"><b>'+h.properties.k+' '+h.properties.n+'</b>'+(h.properties.c?' • القدرة القريبة '+h.properties.c:'')+' • '+feederLabel(h.properties)+'</div>').join(''):'<div class="result"><b>'+title+'</b><br>لا معدات مربوطة بهذا المغذي في استخراج ملف FINAL DISPATCH، فلا تعرض اللوحة أي معدة على أنها معداته.</div>';
  document.querySelectorAll('[data-fi]').forEach(el=>el.onclick=()=>{const h=feats[+el.dataset.fi];map.flyTo({center:h.geometry.coordinates,zoom:16});setTimeout(()=>showEquipment(h),700)});
 }
 function buildToggles(){
  const box=$('layerToggles');
- Object.keys(KINDS).forEach(k=>{box.insertAdjacentHTML('beforeend','<label><input type="checkbox" checked data-kind="'+k+'"> <span style="color:'+KINDS[k]+'">●</span> '+k+'</label>')});
- Object.entries(PATH_GROUPS).forEach(([g,v])=>{box.insertAdjacentHTML('beforeend','<label><input type="checkbox" checked data-path="'+g+'"> <span style="color:'+v[1]+'">━</span> '+v[0]+'</label>')});
+ const GLYPH={'محول':'▲▭','محطة فرعية':'▣','RMU':'◆','فيوز':'⋈','مفتاح ABS':'╱','قاطع/مفتاح EOS':'☒','عمود':'⊕','وصلة/لحام':'◇','منظم جهد':'⬟','مكثف':'⏸','ريكلوزر':'⬢','برج':'⏢'};
+ Object.keys(KINDS).forEach(k=>{box.insertAdjacentHTML('beforeend','<label><input type="checkbox" checked data-kind="'+k+'"> '+(GLYPH[k]||'⬡')+' '+k+'</label>')});
+ Object.entries(PATH_GROUPS).forEach(([g,v])=>{box.insertAdjacentHTML('beforeend','<label><input type="checkbox" checked data-path="'+g+'"> <span style="color:'+v[1]+'">'+(g==='underground'?'┄┄':'━━')+'</span> '+v[0]+(g==='overhead'?' (متصلة)':g==='underground'?' (متقطعة)':'')+'</label>')});
  box.addEventListener('change',applyToggles);
  $('labelsToggle').addEventListener('change',applyToggles);
 }
 function selectedKinds(){return [...document.querySelectorAll('[data-kind]:checked')].map(x=>x.dataset.kind)}
 function selectedPaths(){return [...document.querySelectorAll('[data-path]:checked')].map(x=>x.dataset.path)}
 function applyToggles(){
- if(!map||!map.getLayer('equipment'))return;
+ if(!map||!map.getLayer('equipment-symbols'))return;
  const kinds=selectedKinds(),groups=selectedPaths();
- map.setFilter('equipment',['in',['get','k'],['literal',kinds]]);
+ map.setFilter('equipment-symbols',['in',['get','k'],['literal',kinds]]);
  map.setFilter('clusters',['in',['get','k'],['literal',kinds]]);
- map.setFilter('paths',['in',['get','g'],['literal',groups]]);
+ if(map.getLayer('paths-overhead'))map.setFilter('paths-overhead',['all',['!=',['get','g'],'underground'],['in',['get','g'],['literal',groups]]]);
+ if(map.getLayer('paths-underground'))map.setFilter('paths-underground',['all',['==',['get','g'],'underground'],['in',['get','g'],['literal',groups]]]);
  if(map.getLayer('equipment-labels')){
   map.setFilter('equipment-labels',['all',['!',['has','point_count']],['in',['get','k'],['literal',kinds]],['!=',['get','n'],'']]);
   map.setLayoutProperty('equipment-labels','visibility',$('labelsToggle').checked?'visible':'none');
  }
 }
 function kindColorExpr(){const e=['match',['get','k']];Object.entries(KINDS).forEach(([k,c])=>e.push(k,c));e.push('#333');return e}
+function addSymbolIcons(){
+ const draw=(name,fn)=>{if(map.hasImage(name))return;const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d');x.fillStyle='#fff';x.strokeStyle='#fff';x.lineWidth=5;x.lineJoin='round';fn(x);map.addImage(name,{width:48,height:48,data:x.getImageData(0,0,48,48).data},{sdf:true})};
+ const poly=(x,pts,fill=true)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();fill?x.fill():x.stroke()};
+ draw('tri',x=>poly(x,[[24,5],[43,41],[5,41]]));
+ draw('rect',x=>x.fillRect(6,14,36,20));
+ draw('sub',x=>{x.strokeRect(7,7,34,34);x.fillRect(18,18,12,12)});
+ draw('rmu',x=>poly(x,[[24,4],[44,24],[24,44],[4,24]]));
+ draw('fuse',x=>{poly(x,[[6,10],[24,24],[6,38]]);poly(x,[[42,10],[24,24],[42,38]])});
+ draw('abs',x=>{x.beginPath();x.moveTo(8,40);x.lineTo(38,10);x.stroke();x.beginPath();x.arc(8,40,5,0,7);x.arc(40,40,5,0,7);x.fill()});
+ draw('eos',x=>{x.strokeRect(8,8,32,32);x.beginPath();x.moveTo(8,8);x.lineTo(40,40);x.moveTo(40,8);x.lineTo(8,40);x.stroke()});
+ draw('pole',x=>{x.beginPath();x.arc(24,24,15,0,7);x.stroke();x.beginPath();x.moveTo(24,9);x.lineTo(24,39);x.moveTo(9,24);x.lineTo(39,24);x.stroke()});
+ draw('joint',x=>{poly(x,[[24,8],[40,24],[24,40],[8,24]],false);x.beginPath();x.moveTo(17,17);x.lineTo(31,31);x.moveTo(31,17);x.lineTo(17,31);x.stroke()});
+ draw('reg',x=>poly(x,[[24,4],[43,18],[36,42],[12,42],[5,18]]));
+ draw('cap',x=>{x.fillRect(12,8,7,32);x.fillRect(29,8,7,32);x.fillRect(4,21,40,6)});
+ draw('rec',x=>poly(x,[[14,6],[34,6],[44,24],[34,42],[14,42],[4,24]]));
+ draw('tower',x=>{poly(x,[[16,5],[32,5],[42,43],[6,43]],false);x.beginPath();x.moveTo(12,24);x.lineTo(36,24);x.moveTo(16,5);x.lineTo(36,24);x.moveTo(32,5);x.lineTo(12,24);x.stroke()});
+ draw('unknown',x=>{poly(x,[[14,6],[34,6],[44,24],[34,42],[14,42],[4,24]],false);x.font='bold 26px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText('?',24,25)});
+}
 function initMap(){
  map=new maplibregl.Map({container:'map',style:{version:8,sources:{'osm-light':{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap contributors'},'osm-dark':{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:16,attribution:'Esri, HERE, Garmin, © OpenStreetMap contributors'},'osm-dark-ref':{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:16,attribution:'Esri'}},layers:[{id:'osm-light',type:'raster',source:'osm-light',layout:{visibility:isDark()?'none':'visible'}},{id:'osm-dark',type:'raster',source:'osm-dark',layout:{visibility:isDark()?'visible':'none'}},{id:'osm-dark-ref',type:'raster',source:'osm-dark-ref',layout:{visibility:isDark()?'visible':'none'}}]},center:[45.98,28.42],zoom:10});
  map.addControl(new maplibregl.NavigationControl(),'top-left');
  map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),'top-left');
  map.on('load',()=>{
+  addSymbolIcons();
   map.addSource('paths',{type:'geojson',data:paths});
-  map.addLayer({id:'paths',type:'line',source:'paths',paint:{'line-color':['match',['get','g'],'overhead','#2471a3','underground','#c0392b','#7d6608'],'line-width':['interpolate',['linear'],['zoom'],9,0.6,13,1.6,16,3],'line-opacity':0.75}});
+  const pathColor=['case',['!=',['get','fc'],''],['get','fc'],['match',['get','g'],'overhead','#2471a3','underground','#c0392b','#7d6608']];
+  const pathWidth=['interpolate',['linear'],['zoom'],9,0.7,13,1.8,16,3.2];
+  map.addLayer({id:'paths-overhead',type:'line',source:'paths',filter:['!=',['get','g'],'underground'],paint:{'line-color':pathColor,'line-width':pathWidth,'line-opacity':0.85}});
+  map.addLayer({id:'paths-underground',type:'line',source:'paths',filter:['==',['get','g'],'underground'],paint:{'line-color':pathColor,'line-width':pathWidth,'line-opacity':0.9,'line-dasharray':[2,1.6]}});
   map.addSource('equipment',{type:'geojson',data:equipment,cluster:true,clusterMaxZoom:13,clusterRadius:45});
   map.addLayer({id:'clusters',type:'circle',source:'equipment',filter:['has','point_count'],paint:{'circle-color':'#07583f','circle-radius':['step',['get','point_count'],14,100,20,500,28],'circle-opacity':0.85}});
   map.addLayer({id:'cluster-count',type:'symbol',source:'equipment',filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-size':12},paint:{'text-color':'#fff'}});
-  map.addLayer({id:'equipment',type:'circle',source:'equipment',filter:['!',['has','point_count']],paint:{'circle-color':kindColorExpr(),'circle-radius':['interpolate',['linear'],['zoom'],10,3,15,7],'circle-stroke-color':'#fff','circle-stroke-width':1}});
+  map.addLayer({id:'equipment-symbols',type:'symbol',source:'equipment',filter:['!',['has','point_count']],layout:{'icon-image':['get','ic'],'icon-size':['interpolate',['linear'],['zoom'],9,0.32,12,0.5,15,0.85,17,1.1],'icon-allow-overlap':true,'icon-ignore-placement':true},paint:{'icon-color':['get','fc'],'icon-halo-color':isDark()?'#0d1512':'#ffffff','icon-halo-width':1.4}});
   map.addLayer({id:'equipment-labels',type:'symbol',source:'equipment',minzoom:13,filter:['all',['!',['has','point_count']],['!=',['get','n'],'']],layout:{'text-field':['get','n'],'text-size':['interpolate',['linear'],['zoom'],13,10,16,13],'text-anchor':'bottom','text-offset':[0,-0.9],'symbol-sort-key':['get','pr'],'text-allow-overlap':false,'text-ignore-placement':false,'text-optional':true},paint:{'text-color':isDark()?'#ffffff':'#17382f','text-halo-color':isDark()?'#0d1512':'#ffffff','text-halo-width':1.6}});
   applyToggles();applyTheme();
   map.on('click','clusters',e=>{const f=map.queryRenderedFeatures(e.point,{layers:['clusters']})[0];map.getSource('equipment').getClusterExpansionZoom(f.properties.cluster_id).then(z=>map.easeTo({center:f.geometry.coordinates,zoom:z}))});
-  map.on('click','equipment',e=>showEquipment(e.features[0]));
-  map.on('click','paths',e=>{const f=e.features[0];new maplibregl.Popup().setLngLat(e.lngLat).setHTML('<div class="popup"><h3>'+PATH_GROUPS[f.properties.g][0]+'</h3>طبقة الرسم: '+f.properties.l+'<br>الإحداثية: '+e.lngLat.lat.toFixed(6)+', '+e.lngLat.lng.toFixed(6)+'<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+e.lngLat.lat+','+e.lngLat.lng+'">الذهاب للموقع</a></div>').addTo(map)});
-  ['clusters','equipment','paths'].forEach(l=>{map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')});
+  map.on('click','equipment-symbols',e=>showEquipment(e.features[0]));
+  const pathPopup=e=>{const f=e.features[0],p=f.properties;new maplibregl.Popup().setLngLat(e.lngLat).setHTML('<div class="popup"><h3>'+PATH_GROUPS[p.g][0]+(p.g==='underground'?' (خط متقطع)':' (خط متصل)')+'</h3>طبقة رسم geo: '+p.l+'<br>'+(p.f?'<span style="color:'+p.fc+'">●</span> منسوب صراحة لمغذي '+p.f+' باسم طبقته في geo':'غير منسوب لأي مغذٍّ، لونه لون نوعه فقط')+(p.len?'<br>طول المقطع: '+p.len.toLocaleString('ar')+' متر':'')+'<br>الإحداثية: '+e.lngLat.lat.toFixed(6)+', '+e.lngLat.lng.toFixed(6)+'<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+e.lngLat.lat+','+e.lngLat.lng+'">الذهاب للموقع</a></div>').addTo(map)};
+  map.on('click','paths-overhead',pathPopup);map.on('click','paths-underground',pathPopup);
+  ['clusters','equipment-symbols','paths-overhead','paths-underground'].forEach(l=>{map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')});
  });
 }
 function showEquipment(f){
  const [lon,lat]=f.geometry.coordinates,p=f.properties;
- const html='<div class="popup"><h3>'+p.k+(p.n?' '+p.n:'')+'</h3>'+(p.s?'رمز المعدة: '+p.s+'<br>':'')+(p.c?'القدرة القريبة: '+p.c+'<br>':'')+feederLabel(p)+'<br>الإحداثية: '+lat.toFixed(6)+', '+lon.toFixed(6)+'<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon+'">📍 الذهاب للموقع</a> <button onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+lat.toFixed(6)+', '+lon.toFixed(6)+'\')">نسخ الإحداثية</button></div>';
+ const html='<div class="popup"><h3>'+p.k+(p.n?' '+p.n:'')+'</h3>'+(p.s?'رمز المعدة: '+p.s+'<br>':'')+(p.c?'القدرة القريبة: '+p.c+'<br>':'')+(p.f?'<span style="color:'+p.fc+'">●</span> ':'')+feederLabel(p)+(p.st?'<br>المحطة: '+p.st:'')+(p.ly?'<br>طبقة رسم geo: '+p.ly:'')+(p.bl?'<br>بلوك geo: '+p.bl:'')+'<br>الإحداثية: '+lat.toFixed(6)+', '+lon.toFixed(6)+'<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon+'">📍 الذهاب للموقع</a> <button onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+lat.toFixed(6)+', '+lon.toFixed(6)+'\')">نسخ الإحداثية</button></div>';
  new maplibregl.Popup().setLngLat([lon,lat]).setHTML(html).addTo(map);
 }
 function setData(eqFeats,pathFeats){
@@ -199,8 +233,8 @@ function fitTo(coords){
 }
 function resetAll(){
  $('search').value='';$('results').innerHTML='';
- setData(equipment.features,paths.features);if(map.getLayer('equipment'))map.setPaintProperty('equipment','circle-color',kindColorExpr());if(map.getLayer('clusters'))map.setPaintProperty('clusters','circle-color','#07583f');map.flyTo({center:[45.98,28.42],zoom:10});
- $('status').textContent='تعرض الخريطة الشبكة كاملة. اضغط أي معدة أو ابحث برقم معدة أو 8.12 أو اسم مغذٍّ. المربوطة بمغذٍّ من الملف تظهر مغذيها في بطاقتها، وغير المربوطة تقول ذلك صراحة.';
+ setData(equipment.features,paths.features);if(map.getLayer('clusters'))map.setPaintProperty('clusters','circle-color','#07583f');map.flyTo({center:[45.98,28.42],zoom:10});
+ $('status').textContent='تعرض الخريطة الشبكة كاملة: المعدات برموزها وبلون مغذيها الرسمي وغير المربوطة رمادية، والخطوط الهوائية متصلة والكابلات الأرضية متقطعة. اضغط أي معدة أو ابحث برقمها أو 8.12 أو اسم مغذٍّ.';
 }
 function doSearch(){
  const q=$('search').value.trim();if(!q)return;
@@ -208,10 +242,13 @@ function doSearch(){
  const norm=fq.replace(/^(\d+)\.(\d)$/,'$1.0$2');const feederHit=allFeeders().find(f=>f.id.toUpperCase()===fq||f.id.toUpperCase()===norm||f.id.toUpperCase()===('F-'+fq)||f.name.includes(q)||f.station.includes(q)||(q.includes('المتنقلة')&&f.station.includes('المتنقلة')));
  if(feederHit && /^\d+\.\d+$/.test(fq)||feederHit && q.includes('المتنقلة')){$('feederSelect').value=feederHit.id;showFeeder(feederHit.id);return}
  const hits=equipment.features.filter(e=>String(e.properties.n).toUpperCase().includes(q.toUpperCase())||e.properties.k.includes(q)).slice(0,30);
- if(!hits.length){$('status').textContent='لا نتيجة لبحثك. جرّب رقم معدة مثل 18619 أو مغذيًا مثل 8.12 أو القيصومة المتنقلة.';$('results').innerHTML='';return}
+ const foHits=finalOnly?finalOnly.items.filter(x=>x.n.toUpperCase().includes(q.toUpperCase())).slice(0,20):[];
+ if(!hits.length&&!foHits.length){$('status').textContent='لا نتيجة لبحثك. جرّب رقم معدة مثل 18619 أو مغذيًا مثل 8.12 أو القيصومة المتنقلة.';$('results').innerHTML='';return}
+ if(!hits.length){$('status').textContent='وجدت '+foHits.length+' رقمًا من ملف FINAL DISPATCH فقط، بلا إحداثية في رسمة geo فلا موقع له على الخريطة:';$('results').innerHTML=foHits.map(x=>'<div class="result"><b>معدة '+x.n+'</b> • '+(x.f?'<span style="color:'+x.fc+'">●</span> مربوط على مغذي: '+x.f+' ('+x.st+')':'ملتبس بين أكثر من مغذٍّ - غير مربوط')+' • من FINAL فقط بلا إحداثية geo</div>').join('');return}
  $('status').textContent='وجدت '+hits.length+' نتيجة، اضغط أي نتيجة للذهاب إليها على الخريطة:';
  $('results').innerHTML=hits.map((h,i)=>'<div class="result" data-i="'+i+'"><b>'+h.properties.k+' '+h.properties.n+'</b>'+(h.properties.c?' • القدرة القريبة '+h.properties.c:'')+(h.properties.s?' • '+h.properties.s:'')+' • '+feederLabel(h.properties)+' • '+h.geometry.coordinates[1].toFixed(5)+', '+h.geometry.coordinates[0].toFixed(5)+'</div>').join('');
- document.querySelectorAll('.result').forEach(el=>el.onclick=()=>{const h=hits[+el.dataset.i];map.flyTo({center:h.geometry.coordinates,zoom:16});setTimeout(()=>showEquipment(h),700)});
+ document.querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>{const h=hits[+el.dataset.i];map.flyTo({center:h.geometry.coordinates,zoom:16});setTimeout(()=>showEquipment(h),700)});
+ if(foHits.length)$('results').innerHTML+=foHits.map(x=>'<div class="result"><b>معدة '+x.n+'</b> • '+(x.f?'مربوط على مغذي: '+x.f+' ('+x.st+')':'ملتبس - غير مربوط')+' • من FINAL فقط بلا إحداثية geo</div>').join('');
  fitTo(hits.map(h=>h.geometry.coordinates));
 }
 $('searchBtn').onclick=doSearch;
