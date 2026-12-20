@@ -32,12 +32,12 @@ footer{text-align:center;color:var(--muted);padding:24px;line-height:1.9}
 <body>
 <header><h1>🗺️ اللوحة الشاملة</h1><p>خريطة الشبكة الكهربائية على الواقع: حفر الباطن والقيصومة والذيبية والصداوي والقرى التابعة، بإحداثيات الرسم الفعلية</p></header>
 <nav>
-<a href="index.html">الرئيسية</a><a href="equipment.html">مواقع المعدات</a><a href="meters.html">مواقع العدادات</a><a href="feeders.html?v=20261220-sector-hidden-default-1">مواقع المغذيات</a><a href="comprehensive-dashboard.html?v=20261220-dashboard-5">اللوحة الشاملة</a>
+<a href="index.html">الرئيسية</a><a href="equipment.html">مواقع المعدات</a><a href="meters.html">مواقع العدادات</a><a href="feeders.html?v=20261220-sector-hidden-default-1">مواقع المغذيات</a><a href="comprehensive-dashboard.html?v=20261220-dashboard-6">اللوحة الشاملة</a>
 <button id="themeBtn" type="button">🌙 الوضع الداكن</button>
 </nav>
 <main>
 <section class="panel">
-<p class="note" style="font-size:17px;font-weight:800">⚠️ تنبيه سلامة: فُحص ملف FINAL DISPATCH، لكن محول 18619 ظهر فيه في سياق مغذي 5.15 لا 5.13 كما قال محمد، فربط المعدات بالمغذيات متوقف تمامًا بانتظار حسم التعارض. لا تعتمد على هذه اللوحة لمعرفة تغذية معدة أو تشغيلها، ولا يوجد أي استنتاج.</p>
+<p class="note" style="font-size:17px;font-weight:800">⚠️ تنبيه سلامة: ربط المعدات بالمغذيات من ملف FINAL DISPATCH وحده، من صف المغذي في المخطط الأحادي للمحطة، وحسم محمد أن محول 18619 على مغذي 5.15. المعدة غير المربوطة في الملف تغذيتها غير مؤكدة، فلا تعتمد عليها للتشغيل، ولا يوجد أي استنتاج.</p>
 <div class="controls">
 <div><label for="search">ابحث برقم معدة أو محطة.مغذٍّ أو اسم، مثال 18619 أو 8.12 أو القيصومة المتنقلة</label><input id="search" placeholder="اكتب رقم المعدة أو 8.12 أو اسم المغذي ثم اضغط بحث"></div>
 <div><label for="feederSelect">المحطات والمغذيات الخارجة منها (من تسميات ملف FINAL DISPATCH)</label><select id="feederSelect"><option value="">اختر محطة ومغذيًا…</option></select></div>
@@ -51,26 +51,26 @@ footer{text-align:center;color:var(--muted);padding:24px;line-height:1.9}
 <section class="panel"><div id="map"></div></section>
 
 <section class="panel"><h2>المحطات والمغذيات الخارجة منها</h2>
-<p class="note">من تسميات ملف FINAL DISPATCH الصريحة وقاعدة محمد: الرقم قبل النقطة محطة وبعدها مغذٍّ، مثل 8.12 محطة 8 مغذي 12، وبعض المغذيات باسم واضح مثل القيصومة المتنقلة. اختيار مغذٍّ يعرض محطته ورقمه فقط، ولا يعرض معدات على أنها معداته حتى يحسم محمد تعارض 18619.</p>
+<p class="note">من تسميات ملف FINAL DISPATCH الصريحة وقاعدة محمد: الرقم قبل النقطة محطة وبعدها مغذٍّ، مثل 8.12 محطة 8 مغذي 12، وبعض المغذيات باسم واضح مثل القيصومة المتنقلة. اختيار مغذٍّ يعرض معداته المربوطة من الملف فقط على الخريطة ملوّنة بلونه، مع عددها. المغذي الذي لا معدات مربوطة له في الاستخراج يقول ذلك صراحة.</p>
 <div id="stationTree">جاري تحميل المحطات والمغذيات…</div></section>
 
 <section class="panel">
 <h2>طبقات الخريطة</h2>
 <div class="layers" id="layerToggles"><label><input type="checkbox" id="labelsToggle" checked> 🏷️ المسميات فوق النقاط</label></div>
-<p class="note">⚠️ تنبيه سلامة: لا تعتمد على هذه اللوحة لمعرفة تغذية معدة أو تشغيلها. المعدات والمسارات معروضة بإحداثياتها من الرسم وبألوان أنواعها فقط، ولا تربط اللوحة أي معدة بأي مغذٍّ لتعارض 18619 بين الملف ومعلومة محمد. تصنيف المعدة من طبقة الرسم والبلوك، والمثلث محول هوائي والمستطيل محول أرضي كما قال محمد، والقدرة والأرقام من أقرب نص في رسم الخريطة وبقيت كما هي بقراره.</p>
+<p class="note">⚠️ تنبيه سلامة: لا تعتمد على هذه اللوحة لمعرفة تغذية معدة أو تشغيلها. المعدات والمسارات معروضة بإحداثياتها من الرسم، وربط المعدة بمغذيها من صف المغذي في المخطط الأحادي بملف FINAL DISPATCH وحده، والمسارات لا تنسب لأي مغذٍّ. ما ليس مربوطًا في الملف غير مؤكد ولا يعتمد عليه للتشغيل. تصنيف المعدة من طبقة الرسم والبلوك، والمثلث محول هوائي والمستطيل محول أرضي كما قال محمد، والقدرة والأرقام من أقرب نص في رسم الخريطة وبقيت كما هي بقراره.</p>
 </section>
 
 <section class="panel"><div class="stats">
 <div class="stat"><b id="statEquipment">…</b><span>معدة على الخريطة</span></div>
 <div class="stat"><b id="statTransformers">…</b><span>محول</span></div>
 <div class="stat"><b id="statPaths">…</b><span>مقطع خط وكابل</span></div>
-<div class="stat"><b id="statFeeders">…</b><span>مغذٍّ من تسميات الملف، بلا ربط معدات</span></div>
+<div class="stat"><b id="statFeeders">…</b><span>معدة مربوطة بمغذٍّ من الملف</span></div>
 </div></section>
 </main>
 <footer>قسم الصيانة • اللوحة الشاملة • البيانات مستخرجة من خريطة الشبكة الكهربائية بإحداثياتها الفعلية</footer>
 <script src="https://unpkg.com/maplibre-gl@5.13.0/dist/maplibre-gl.js"></script>
 <script>
-const V='20261220-dashboard-5';
+const V='20261220-dashboard-6';
 const KINDS={'محول':'#e67e22','محطة فرعية':'#c0392b','RMU':'#8e44ad','فيوز':'#d4ac0d','مفتاح ABS':'#2471a3','قاطع/مفتاح EOS':'#16a085','عمود':'#7d6608','وصلة/لحام':'#95a5a6','منظم جهد':'#ba4a00','مكثف':'#1abc9c','ريكلوزر':'#6c3483','برج':'#566573'};
 const PATH_GROUPS={'overhead':['خطوط هوائية','#2471a3'],'underground':['كابلات أرضية','#c0392b'],'other':['مسارات أخرى','#7d6608']};
 let equipment=null,paths=null,map=null,stationsData=null;
@@ -96,19 +96,19 @@ async function load(){
  $('statTransformers').textContent=eq.features.filter(f=>f.properties.k==='محول').length.toLocaleString('ar');
  $('statPaths').textContent=pa.features.length.toLocaleString('ar');
  buildToggles();initMap();
- $('status').textContent='الخريطة جاهزة. اضغط أي معدة لعرض بياناتها وزر الذهاب لموقعها، أو ابحث برقم معدة أو 8.12 أو اسم مغذٍّ. ربط المعدات بالمغذيات متوقف لتعارض 18619.';
+ $('status').textContent='الخريطة جاهزة. اضغط أي معدة لعرض بياناتها وزر الذهاب لموقعها، أو ابحث برقم معدة أو 8.12 أو اسم مغذٍّ. المربوطة بمغذٍّ من الملف تظهر مغذيها في بطاقتها، وغير المربوطة تقول ذلك صراحة.';
 }
 
 function allFeeders(){
  if(!stationsData)return[];
  const out=[];
- (stationsData.numeric_stations||[]).forEach(s=>s.feeders.forEach(f=>out.push({id:f.id,name:f.name,station:s.name,stationNum:s.station,feederNum:f.feeder,count:f.count,raw:f.raw})));
- (stationsData.named_stations||[]).forEach(s=>s.feeders.forEach(f=>out.push({id:f.id,name:f.name,station:s.name,count:f.count,raw:f.raw})));
+ (stationsData.numeric_stations||[]).forEach(s=>s.feeders.forEach(f=>out.push({id:f.id,name:f.name,station:s.name,stationNum:s.station,feederNum:f.feeder,count:f.count,raw:f.raw,linked:f.linked||0})));
+ (stationsData.named_stations||[]).forEach(s=>s.feeders.forEach(f=>out.push({id:f.id,name:f.name,station:s.name,count:f.count,raw:f.raw,linked:f.linked||0})));
  return out;
 }
 function buildStations(){
  const feeders=allFeeders();
- $('statFeeders').textContent=feeders.length.toLocaleString('ar');
+ $('statFeeders').textContent=(stationsData&&stationsData.linked_equipment?stationsData.linked_equipment:0).toLocaleString('ar');
  const sel=$('feederSelect');
  if(stationsData){
   (stationsData.numeric_stations||[]).forEach(s=>{
@@ -121,16 +121,27 @@ function buildStations(){
    s.feeders.forEach(f=>{const o=document.createElement('option');o.value=f.id;o.textContent=f.id;g.appendChild(o)});
    sel.appendChild(g);
   });
-  $('stationTree').innerHTML=[...(stationsData.numeric_stations||[]),...(stationsData.named_stations||[])].map(s=>'<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:800">'+s.name+' — '+s.feeders.length+' مغذيًا خارجًا منها</summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+s.feeders.map(f=>'<button type="button" class="secondary" data-feeder="'+f.id+'">'+f.id+'</button>').join('')+'</div></details>').join('');
+  $('stationTree').innerHTML=[...(stationsData.numeric_stations||[]),...(stationsData.named_stations||[])].map(s=>'<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:800">'+s.name+' — '+s.feeders.length+' مغذيًا خارجًا منها</summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+s.feeders.map(f=>'<button type="button" class="secondary" data-feeder="'+f.id+'">'+f.id+(f.linked?' ('+f.linked+')':'')+'</button>').join('')+'</div></details>').join('');
   document.querySelectorAll('[data-feeder]').forEach(b=>b.onclick=()=>{sel.value=b.dataset.feeder;showFeeder(b.dataset.feeder)});
  }
  sel.onchange=()=>{if(sel.value)showFeeder(sel.value)};
 }
+function feederColor(id){let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))%360;return 'hsl('+h+',75%,45%)'}
+function feederLabel(p){return p.f?('مربوط على مغذي: '+p.f+' (من ملف FINAL DISPATCH)'):'المغذي: غير مربوط في ملف FINAL DISPATCH'}
 function showFeeder(id){
  const f=allFeeders().find(x=>x.id===id);if(!f)return;
  const title=f.stationNum?('محطة '+f.stationNum+'، مغذي '+f.feederNum+' ('+f.id+')'):(f.station+' — '+f.id);
- $('status').textContent=title+': ظهرت تسميته في ملف FINAL DISPATCH '+f.count+' مرة بصيغ: '+(f.raw||[]).join('، ')+'. معدات هذا المغذي لا تعرض حتى يحسم محمد تعارض 18619، فلا تنسب اللوحة أي معدة إليه.';
- $('results').innerHTML='<div class="result"><b>'+title+'</b><br>المغذيات الخارجة من '+f.station+' معروضة في شجرة المحطات أسفل الخريطة. ربط المعدات بهذا المغذي متوقف بانتظار حسم التعارض.</div>';
+ const feats=equipment?equipment.features.filter(e=>e.properties.f===id):[];
+ const col=feederColor(id);
+ if(map&&map.getSource('equipment')){
+  setData(feats,[]);
+  if(map.getLayer('equipment'))map.setPaintProperty('equipment','circle-color',col);
+  if(map.getLayer('clusters'))map.setPaintProperty('clusters','circle-color',col);
+  fitTo(feats.map(e=>e.geometry.coordinates));
+ }
+ $('status').innerHTML='<span style="color:'+col+'">●</span> '+title+': يعرض '+feats.length.toLocaleString('ar')+' معدة مربوطة من ملف FINAL DISPATCH فقط، ملوّنة بلون المغذي. المسارات لا تنسب لهذا المغذي فلا تعرض في هذا العرض.';
+ $('results').innerHTML=feats.length?feats.slice(0,50).map((h,i)=>'<div class="result" data-fi="'+i+'"><b>'+h.properties.k+' '+h.properties.n+'</b>'+(h.properties.c?' • القدرة القريبة '+h.properties.c:'')+' • '+feederLabel(h.properties)+'</div>').join(''):'<div class="result"><b>'+title+'</b><br>لا معدات مربوطة بهذا المغذي في استخراج ملف FINAL DISPATCH، فلا تعرض اللوحة أي معدة على أنها معداته.</div>';
+ document.querySelectorAll('[data-fi]').forEach(el=>el.onclick=()=>{const h=feats[+el.dataset.fi];map.flyTo({center:h.geometry.coordinates,zoom:16});setTimeout(()=>showEquipment(h),700)});
 }
 function buildToggles(){
  const box=$('layerToggles');
@@ -174,7 +185,7 @@ function initMap(){
 }
 function showEquipment(f){
  const [lon,lat]=f.geometry.coordinates,p=f.properties;
- const html='<div class="popup"><h3>'+p.k+(p.n?' '+p.n:'')+'</h3>'+(p.s?'رمز المعدة: '+p.s+'<br>':'')+(p.c?'القدرة القريبة: '+p.c+'<br>':'')+'المغذي: غير مربوط - تعارض 18619 بانتظار حسم محمد<br>الإحداثية: '+lat.toFixed(6)+', '+lon.toFixed(6)+'<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon+'">📍 الذهاب للموقع</a> <button onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+lat.toFixed(6)+', '+lon.toFixed(6)+'\')">نسخ الإحداثية</button></div>';
+ const html='<div class="popup"><h3>'+p.k+(p.n?' '+p.n:'')+'</h3>'+(p.s?'رمز المعدة: '+p.s+'<br>':'')+(p.c?'القدرة القريبة: '+p.c+'<br>':'')+feederLabel(p)+'<br>الإحداثية: '+lat.toFixed(6)+', '+lon.toFixed(6)+'<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon+'">📍 الذهاب للموقع</a> <button onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+lat.toFixed(6)+', '+lon.toFixed(6)+'\')">نسخ الإحداثية</button></div>';
  new maplibregl.Popup().setLngLat([lon,lat]).setHTML(html).addTo(map);
 }
 function setData(eqFeats,pathFeats){
@@ -188,18 +199,18 @@ function fitTo(coords){
 }
 function resetAll(){
  $('search').value='';$('results').innerHTML='';
- setData(equipment.features,paths.features);map.flyTo({center:[45.98,28.42],zoom:10});
- $('status').textContent='تعرض الخريطة الشبكة كاملة. اضغط أي معدة أو ابحث برقم معدة أو 8.12 أو اسم مغذٍّ. ربط المعدات بالمغذيات متوقف لتعارض 18619.';
+ setData(equipment.features,paths.features);if(map.getLayer('equipment'))map.setPaintProperty('equipment','circle-color',kindColorExpr());if(map.getLayer('clusters'))map.setPaintProperty('clusters','circle-color','#07583f');map.flyTo({center:[45.98,28.42],zoom:10});
+ $('status').textContent='تعرض الخريطة الشبكة كاملة. اضغط أي معدة أو ابحث برقم معدة أو 8.12 أو اسم مغذٍّ. المربوطة بمغذٍّ من الملف تظهر مغذيها في بطاقتها، وغير المربوطة تقول ذلك صراحة.';
 }
 function doSearch(){
  const q=$('search').value.trim();if(!q)return;
  const fq=q.replace(/\s+/g,'').toUpperCase();
- const feederHit=allFeeders().find(f=>f.id.toUpperCase()===fq||f.id.toUpperCase()===('F-'+fq)||f.name.includes(q)||f.station.includes(q)||(q.includes('المتنقلة')&&f.station.includes('المتنقلة')));
+ const norm=fq.replace(/^(\d+)\.(\d)$/,'$1.0$2');const feederHit=allFeeders().find(f=>f.id.toUpperCase()===fq||f.id.toUpperCase()===norm||f.id.toUpperCase()===('F-'+fq)||f.name.includes(q)||f.station.includes(q)||(q.includes('المتنقلة')&&f.station.includes('المتنقلة')));
  if(feederHit && /^\d+\.\d+$/.test(fq)||feederHit && q.includes('المتنقلة')){$('feederSelect').value=feederHit.id;showFeeder(feederHit.id);return}
  const hits=equipment.features.filter(e=>String(e.properties.n).toUpperCase().includes(q.toUpperCase())||e.properties.k.includes(q)).slice(0,30);
  if(!hits.length){$('status').textContent='لا نتيجة لبحثك. جرّب رقم معدة مثل 18619 أو مغذيًا مثل 8.12 أو القيصومة المتنقلة.';$('results').innerHTML='';return}
  $('status').textContent='وجدت '+hits.length+' نتيجة، اضغط أي نتيجة للذهاب إليها على الخريطة:';
- $('results').innerHTML=hits.map((h,i)=>'<div class="result" data-i="'+i+'"><b>'+h.properties.k+' '+h.properties.n+'</b>'+(h.properties.c?' • القدرة القريبة '+h.properties.c:'')+(h.properties.s?' • '+h.properties.s:'')+' • المغذي: غير مربوط لتعارض 18619'+' • '+h.geometry.coordinates[1].toFixed(5)+', '+h.geometry.coordinates[0].toFixed(5)+'</div>').join('');
+ $('results').innerHTML=hits.map((h,i)=>'<div class="result" data-i="'+i+'"><b>'+h.properties.k+' '+h.properties.n+'</b>'+(h.properties.c?' • القدرة القريبة '+h.properties.c:'')+(h.properties.s?' • '+h.properties.s:'')+' • '+feederLabel(h.properties)+' • '+h.geometry.coordinates[1].toFixed(5)+', '+h.geometry.coordinates[0].toFixed(5)+'</div>').join('');
  document.querySelectorAll('.result').forEach(el=>el.onclick=()=>{const h=hits[+el.dataset.i];map.flyTo({center:h.geometry.coordinates,zoom:16});setTimeout(()=>showEquipment(h),700)});
  fitTo(hits.map(h=>h.geometry.coordinates));
 }
