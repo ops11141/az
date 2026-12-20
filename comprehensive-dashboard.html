@@ -33,7 +33,7 @@ footer{text-align:center;color:var(--muted);padding:24px;line-height:1.9}
 <body>
 <header><h1>🗺️ اللوحة الشاملة</h1><p>خريطة الشبكة الكهربائية على الواقع: حفر الباطن والقيصومة والذيبية والصداوي والقرى التابعة، بإحداثيات الرسم الفعلية</p></header>
 <nav>
-<a href="index.html">الرئيسية</a><a href="equipment.html">مواقع المعدات</a><a href="meters.html">مواقع العدادات</a><a href="feeders.html?v=20261220-sector-hidden-default-1">مواقع المغذيات</a><a href="comprehensive-dashboard.html?v=20261220-dashboard-2">اللوحة الشاملة</a>
+<a href="index.html">الرئيسية</a><a href="equipment.html">مواقع المعدات</a><a href="meters.html">مواقع العدادات</a><a href="feeders.html?v=20261220-sector-hidden-default-1">مواقع المغذيات</a><a href="comprehensive-dashboard.html?v=20261220-dashboard-3">اللوحة الشاملة</a>
 <button id="themeBtn" type="button">🌙 الوضع الداكن</button>
 </nav>
 <main>
@@ -66,7 +66,7 @@ footer{text-align:center;color:var(--muted);padding:24px;line-height:1.9}
 <footer>قسم الصيانة • اللوحة الشاملة • البيانات مستخرجة من خريطة الشبكة الكهربائية بإحداثياتها الفعلية</footer>
 <script src="https://unpkg.com/maplibre-gl@5.13.0/dist/maplibre-gl.js"></script>
 <script>
-const V='20261220-dashboard-2';
+const V='20261220-dashboard-3';
 const KINDS={'محول':'#e67e22','محطة فرعية':'#c0392b','RMU':'#8e44ad','فيوز':'#d4ac0d','مفتاح ABS':'#2471a3','قاطع/مفتاح EOS':'#16a085','عمود':'#7d6608','وصلة/لحام':'#95a5a6','منظم جهد':'#ba4a00','مكثف':'#1abc9c','ريكلوزر':'#6c3483','برج':'#566573'};
 const PATH_GROUPS={'overhead':['خطوط هوائية','#2471a3'],'underground':['كابلات أرضية','#c0392b'],'other':['مسارات أخرى','#7d6608']};
 let equipment=null,paths=null,feeders=[],map=null,currentFeeder=null;
@@ -78,7 +78,7 @@ function isDark(){return document.documentElement.dataset.theme==='dark'}
 function applyTheme(){
  const dark=isDark();
  $('themeBtn').textContent=dark?'☀️ الوضع الفاتح':'🌙 الوضع الداكن';
- if(map&&map.getLayer('osm-light')){map.setLayoutProperty('osm-light','visibility',dark?'none':'visible');map.setLayoutProperty('osm-dark','visibility',dark?'visible':'none')}
+ if(map&&map.getLayer('osm-light')){map.setLayoutProperty('osm-light','visibility',dark?'none':'visible');map.setLayoutProperty('osm-dark','visibility',dark?'visible':'none');if(map.getLayer('osm-dark-ref'))map.setLayoutProperty('osm-dark-ref','visibility',dark?'visible':'none')}
  if(map&&map.getLayer('equipment-labels')){map.setPaintProperty('equipment-labels','text-color',dark?'#ffffff':'#17382f');map.setPaintProperty('equipment-labels','text-halo-color',dark?'#0d1512':'#ffffff')}
 }
 $('themeBtn').onclick=()=>{const next=isDark()?'light':'dark';document.documentElement.dataset.theme=next;try{localStorage.setItem('dashboard-theme',next)}catch(e){}applyTheme()};
@@ -165,7 +165,7 @@ function applyColorMode(){
  map.setPaintProperty('paths','line-color',byFeeder?['coalesce',['get','fc'],'#95a5a6']:['match',['get','g'],'overhead','#2471a3','underground','#c0392b','#7d6608']);
 }
 function initMap(){
- map=new maplibregl.Map({container:'map',style:{version:8,sources:{'osm-light':{type:'raster',tiles:['https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap © CARTO'},'osm-dark':{type:'raster',tiles:['https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap © CARTO'}},layers:[{id:'osm-light',type:'raster',source:'osm-light',layout:{visibility:isDark()?'none':'visible'}},{id:'osm-dark',type:'raster',source:'osm-dark',layout:{visibility:isDark()?'visible':'none'}}]},center:[45.98,28.42],zoom:10});
+ map=new maplibregl.Map({container:'map',style:{version:8,sources:{'osm-light':{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap contributors'},'osm-dark':{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:16,attribution:'Esri, HERE, Garmin, © OpenStreetMap contributors'},'osm-dark-ref':{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:16,attribution:'Esri'}},layers:[{id:'osm-light',type:'raster',source:'osm-light',layout:{visibility:isDark()?'none':'visible'}},{id:'osm-dark',type:'raster',source:'osm-dark',layout:{visibility:isDark()?'visible':'none'}},{id:'osm-dark-ref',type:'raster',source:'osm-dark-ref',layout:{visibility:isDark()?'visible':'none'}}]},center:[45.98,28.42],zoom:10});
  map.addControl(new maplibregl.NavigationControl(),'top-left');
  map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),'top-left');
  map.on('load',()=>{
