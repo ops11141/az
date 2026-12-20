@@ -163,7 +163,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261221-dashboard-22';
+const V='20261221-dashboard-23';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
@@ -191,7 +191,7 @@ function ensureBase(mode){if(mode==='cad')return;
    getJSON('data/dashboard-s2-20261210-v22.json?v='+V).then(d=>{
     if(!map.getSource('base-s2'))map.addSource('base-s2',{type:'image',url:'data:image/jpeg;base64,'+d.img,coordinates:[[d.bbox[0],d.bbox[3]],[d.bbox[2],d.bbox[3]],[d.bbox[2],d.bbox[1]],[d.bbox[0],d.bbox[1]]],attribution:d.attribution});
     if(!map.getLayer('base-s2'))map.addLayer({id:'base-s2',type:'raster',source:'base-s2',layout:{visibility:baseMode==='s2'?'visible':'none'},paint:{'raster-fade-duration':0,'raster-opacity':1}},map.getLayer('base-s2-ref')?'base-s2-ref':(map.getLayer('cad-parcel')?'cad-parcel':undefined));
-   }).catch(e=>{s2Loading=false;console.error(e);});}
+   }).catch(e=>{s2Loading=false;console.error(e);setTimeout(()=>{if(baseMode==='s2')ensureBase('s2');},4000);});}
   return;}
  if(!BASES[mode])return;
  BASES[mode].forEach((b,i)=>{const id=BASE_LAYERS[mode][i];
@@ -293,7 +293,7 @@ async function loadGeoChunks(){
       coords.push([[x1,y1],[x1+vals[i+2]/1e6,y1+vals[i+3]/1e6]]);}
      if(coords.length)geoLineFeats.push({type:'Feature',geometry:{type:'MultiLineString',coordinates:coords},
       properties:{col,dash:+dash,grp}});}
-   }catch(e){geoLoadedL.delete(k);}
+   }catch(e){geoLoadedL.delete(k);setTimeout(loadGeoChunks,4000);}
   }));
   if(want.length&&map.getSource('geo-lines'))
    map.getSource('geo-lines').setData({type:'FeatureCollection',features:geoLineFeats});
@@ -312,7 +312,7 @@ async function loadGeoChunks(){
      const feat={type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},properties:props};
      if(/[\u0600-\u06ff]/.test(r[2])){props.img=geoArImage(r[2],r[5]);geoArFeats.push(feat);}
      else geoTextFeats.push(feat);}
-   }catch(e){geoLoadedT.delete(k);}
+   }catch(e){geoLoadedT.delete(k);setTimeout(loadGeoChunks,4000);}
   }));
   if(want.length){
    if(map.getSource('geo-texts'))map.getSource('geo-texts').setData({type:'FeatureCollection',features:geoTextFeats});
@@ -404,6 +404,8 @@ function applyGeoVisibility(){
  for(const id of ['eq-labels','tool-labels'])
   if(map.getLayer(id)&&!curFeeder)map.setLayoutProperty(id,'visibility',labelsOn&&!thin?'visible':'none');
  const satWide=(baseMode==='s2'||baseMode==='sat')&&z<14;
+ for(const id of ['clusters','cluster-count','tool-clusters','tool-cluster-count'])
+  if(map.getLayer(id))map.setLayoutProperty(id,'visibility',(baseMode==='s2'||baseMode==='sat')?'none':(curFeeder?'none':'visible'));
  for(const id of ['eq-icons','tool-icons'])
   if(map.getLayer(id))map.setPaintProperty(id,'icon-opacity',satWide?.45:1);
  if(map.getLayer('paths-oh'))map.setPaintProperty('paths-oh','line-opacity',satWide?.35:.8);
@@ -793,8 +795,9 @@ async function init(){
    map.addImage(e.id,makeIconImage(+m[1]),{sdf:true,pixelRatio:1.5});});
  await new Promise(r=>map.once('load',r));
  addDataLayers();addGeoLayers();buildUI();showAll();
- getJSON('data/geo21/manifest.json?v='+V).then(m=>{GEO_MANIFEST=m;loadGeoChunks();}).catch(()=>{});
+ (function loadManifest(tries){getJSON('data/geo21/manifest.json?v='+V).then(m=>{GEO_MANIFEST=m;loadGeoChunks();}).catch(()=>{if(tries<12)setTimeout(()=>loadManifest(tries+1),3000);});})(0);
  map.on('moveend',()=>{loadGeoChunks();applyGeoVisibility();});
+ map.on('idle',()=>{if(GEO_MANIFEST&&map.getZoom()>=13){const ks=geoChunkKeys(map.getBounds(),1);if(ks.some(k=>(GEO_MANIFEST.lines[k]&&!geoLoadedL.has(k))||(map.getZoom()>=14&&GEO_MANIFEST.texts[k]&&!geoLoadedT.has(k))))loadGeoChunks();}});
  $('loading').remove();
  const iconsReady=Promise.resolve(); // الرموز تُسجل عند الطلب عبر styleimagemissing
  getJSON('data/dashboard12-cad.json?v='+V).then(d=>{CAD=d;
