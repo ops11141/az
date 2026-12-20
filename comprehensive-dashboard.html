@@ -23,7 +23,6 @@ button{background:#07583f;color:#fff;border:0;border-radius:12px;padding:13px 18
 .layers{display:flex;flex-wrap:wrap;gap:8px}.layers label{background:var(--soft);border-radius:999px;padding:8px 12px;margin:0;font-weight:600;cursor:pointer}.layers input{width:auto}
 #status{line-height:1.9;color:var(--muted)}.note{background:var(--note);border:1px solid var(--note-border);border-radius:14px;padding:12px;line-height:1.9}
 #results{display:grid;gap:8px;margin-top:10px}.result{border:1px solid var(--border);border-radius:14px;padding:12px;cursor:pointer;background:var(--result)}.result:hover{background:var(--soft)}
-.feeder-chip{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-inline-end:6px;border:2px solid #fff;box-shadow:0 0 0 1px #888}
 .popup{font-family:Arial,Tahoma,sans-serif;direction:rtl;text-align:right;line-height:1.9;min-width:220px;color:#17382f}.popup h3{margin:0 0 6px;color:#07583f}.popup a{display:inline-block;background:#07583f;color:#fff;text-decoration:none;padding:8px 12px;border-radius:10px;font-weight:700;margin-top:6px}.popup button{padding:8px 12px;margin-top:6px}
 html[data-theme="dark"] .maplibregl-popup-content{background:#16211c;color:#e6f2ec}html[data-theme="dark"] .popup{color:#e6f2ec}html[data-theme="dark"] .popup h3{color:#5fd3a5}
 footer{text-align:center;color:var(--muted);padding:24px;line-height:1.9}
@@ -33,14 +32,15 @@ footer{text-align:center;color:var(--muted);padding:24px;line-height:1.9}
 <body>
 <header><h1>🗺️ اللوحة الشاملة</h1><p>خريطة الشبكة الكهربائية على الواقع: حفر الباطن والقيصومة والذيبية والصداوي والقرى التابعة، بإحداثيات الرسم الفعلية</p></header>
 <nav>
-<a href="index.html">الرئيسية</a><a href="equipment.html">مواقع المعدات</a><a href="meters.html">مواقع العدادات</a><a href="feeders.html?v=20261220-sector-hidden-default-1">مواقع المغذيات</a><a href="comprehensive-dashboard.html?v=20261220-dashboard-3">اللوحة الشاملة</a>
+<a href="index.html">الرئيسية</a><a href="equipment.html">مواقع المعدات</a><a href="meters.html">مواقع العدادات</a><a href="feeders.html?v=20261220-sector-hidden-default-1">مواقع المغذيات</a><a href="comprehensive-dashboard.html?v=20261220-dashboard-4">اللوحة الشاملة</a>
 <button id="themeBtn" type="button">🌙 الوضع الداكن</button>
 </nav>
 <main>
 <section class="panel">
+<p class="note" style="font-size:17px;font-weight:800">⚠️ تنبيه سلامة: لا تعتمد على هذه اللوحة لمعرفة تغذية معدة أو تشغيلها حتى يصل ملف الربط الرسمي. ربط المعدات بالمغذيات متوقف تمامًا ولا يوجد أي استنتاج.</p>
 <div class="controls">
-<div><label for="search">ابحث برقم محطة أو معدة أو مغذٍّ، مثال 6.22</label><input id="search" list="feederList" placeholder="اكتب الرقم أو الاسم ثم اضغط بحث"><datalist id="feederList"></datalist></div>
-<div><label for="feederSelect">أو اختر مغذيًا من القائمة</label><select id="feederSelect"><option value="">كل الشبكة</option></select></div>
+<div><label for="search">ابحث برقم محطة أو معدة، مثال 18619</label><input id="search" placeholder="اكتب رقم المعدة ثم اضغط بحث"></div>
+<div><label for="feederSelect">المغذيات</label><select id="feederSelect" disabled><option value="">قائمة المغذيات بانتظار ملف الربط الرسمي</option></select></div>
 <button id="searchBtn">بحث</button>
 <button id="resetBtn" class="secondary">عرض الكل</button>
 </div>
@@ -52,28 +52,25 @@ footer{text-align:center;color:var(--muted);padding:24px;line-height:1.9}
 
 <section class="panel">
 <h2>طبقات الخريطة</h2>
-<div class="layers" id="layerToggles"><label><input type="checkbox" id="labelsToggle" checked> 🏷️ المسميات فوق النقاط</label><label><input type="checkbox" id="feederColorToggle" checked> 🎨 تلوين المغذيات</label></div>
-<p class="note">تنبيه دقة: تصنيف المعدات مستنتج من طبقة الرسم والبلوك، وربط رقم المحطة والقدرة بأقرب نص، وتلوين المغذيات وملاحظة «مربوط على مغذي» مبنيان على أقرب نص اسم مغذٍّ في الرسم ضمن 500 متر، فهما استنتاج قريب لا ربط رسمي، وتظهر المسافة في بطاقة المعدة. تحقق من عينة قبل الاعتماد التشغيلي.</p>
+<div class="layers" id="layerToggles"><label><input type="checkbox" id="labelsToggle" checked> 🏷️ المسميات فوق النقاط</label></div>
+<p class="note">⚠️ تنبيه سلامة: لا تعتمد على هذه اللوحة لمعرفة تغذية معدة أو تشغيلها حتى يصل ملف الربط الرسمي. المعدات والمسارات معروضة بإحداثياتها من الرسم وبألوان أنواعها فقط، ولا تربط اللوحة أي معدة بأي مغذٍّ. تصنيف المعدة من طبقة الرسم والبلوك، والقدرة المعروضة هي أقرب نص قدرة في الرسم.</p>
 </section>
 
 <section class="panel"><div class="stats">
 <div class="stat"><b id="statEquipment">…</b><span>معدة على الخريطة</span></div>
 <div class="stat"><b id="statTransformers">…</b><span>محول</span></div>
 <div class="stat"><b id="statPaths">…</b><span>مقطع خط وكابل</span></div>
-<div class="stat"><b id="statFeeders">…</b><span>اسم مغذٍّ</span></div>
+<div class="stat"><b>—</b><span>المغذي: بانتظار البيانات الرسمية</span></div>
 </div></section>
 </main>
 <footer>قسم الصيانة • اللوحة الشاملة • البيانات مستخرجة من خريطة الشبكة الكهربائية بإحداثياتها الفعلية</footer>
 <script src="https://unpkg.com/maplibre-gl@5.13.0/dist/maplibre-gl.js"></script>
 <script>
-const V='20261220-dashboard-3';
+const V='20261220-dashboard-4';
 const KINDS={'محول':'#e67e22','محطة فرعية':'#c0392b','RMU':'#8e44ad','فيوز':'#d4ac0d','مفتاح ABS':'#2471a3','قاطع/مفتاح EOS':'#16a085','عمود':'#7d6608','وصلة/لحام':'#95a5a6','منظم جهد':'#ba4a00','مكثف':'#1abc9c','ريكلوزر':'#6c3483','برج':'#566573'};
 const PATH_GROUPS={'overhead':['خطوط هوائية','#2471a3'],'underground':['كابلات أرضية','#c0392b'],'other':['مسارات أخرى','#7d6608']};
-let equipment=null,paths=null,feeders=[],map=null,currentFeeder=null;
+let equipment=null,paths=null,map=null;
 const $=id=>document.getElementById(id);
-const norm=s=>String(s||'').toUpperCase().replace(/FDR|FEEDER/g,'').replace(/[^A-Z0-9.]/g,'');
-const FEEDER_COLORS=['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#42d4f4','#f032e6','#469990','#9a6324','#800000','#808000','#000075','#e67e22','#16a085','#c0392b','#8e44ad','#2471a3','#b7950b','#1abc9c','#d35400','#6c3483','#117a65','#a93226','#1f618d'];
-function feederColor(name){let h=0;for(const ch of String(name))h=(h*31+ch.charCodeAt(0))>>>0;return FEEDER_COLORS[h%FEEDER_COLORS.length]}
 function isDark(){return document.documentElement.dataset.theme==='dark'}
 function applyTheme(){
  const dark=isDark();
@@ -83,66 +80,25 @@ function applyTheme(){
 }
 $('themeBtn').onclick=()=>{const next=isDark()?'light':'dark';document.documentElement.dataset.theme=next;try{localStorage.setItem('dashboard-theme',next)}catch(e){}applyTheme()};
 applyTheme();
-function distM(a,b){const R=6371000,dLat=(b[1]-a[1])*Math.PI/180,dLon=(b[0]-a[0])*Math.PI/180;const x=dLon*Math.cos((a[1]+b[1])*Math.PI/360);return R*Math.hypot(x,dLat)}
 async function load(){
- const [eq,pa,fe]=await Promise.all([
+ const [eq,pa]=await Promise.all([
   fetch('data/dashboard-equipment.json?v='+V).then(r=>r.json()),
-  Promise.all([1,2,3,4].map(i=>fetch('data/dashboard-paths-'+i+'.json?v='+V).then(r=>r.json()))).then(parts=>({type:'FeatureCollection',features:parts.flatMap(x=>x.features)})),
-  fetch('data/dashboard-feeders.json?v='+V).then(r=>r.json())]);
- equipment=eq;paths=pa;feeders=fe;
- feeders.forEach(f=>f.color=feederColor(f.name));
- assignFeeders();
+  Promise.all([1,2,3,4].map(i=>fetch('data/dashboard-paths-'+i+'.json?v='+V).then(r=>r.json()))).then(parts=>({type:'FeatureCollection',features:parts.flatMap(x=>x.features)}))]);
+ equipment=eq;paths=pa;
+ const priority={'محطة فرعية':0,'محول':1,'RMU':2,'قاطع/مفتاح EOS':3,'مفتاح ABS':4,'فيوز':5};
+ equipment.features.forEach(f=>{f.properties.pr=priority[f.properties.k]??9});
  $('statEquipment').textContent=eq.features.length.toLocaleString('ar');
  $('statTransformers').textContent=eq.features.filter(f=>f.properties.k==='محول').length.toLocaleString('ar');
  $('statPaths').textContent=pa.features.length.toLocaleString('ar');
- $('statFeeders').textContent=fe.length.toLocaleString('ar');
- const sel=$('feederSelect'),dl=$('feederList');
- fe.forEach((f,i)=>{const o=document.createElement('option');o.value=i;o.textContent=f.name+' ('+f.count+')';sel.appendChild(o);const d=document.createElement('option');d.value=f.name;dl.appendChild(d)});
  buildToggles();initMap();
- $('status').textContent='الخريطة جاهزة. اضغط أي معدة لعرض بياناتها وزر الذهاب لموقعها، أو ابحث عن مغذٍّ مثل 6.22.';
+ $('status').textContent='الخريطة جاهزة. اضغط أي معدة لعرض بياناتها وزر الذهاب لموقعها، أو ابحث برقم معدة. المغذي بانتظار البيانات الرسمية.';
 }
-function assignFeeders(){
- const grid=new Map(),key=(x,y)=>x+','+y;
- feeders.forEach((f,i)=>(f.points||[]).forEach(pt=>{
-  const k=key(Math.floor(pt[0]/0.006),Math.floor(pt[1]/0.005));
-  if(!grid.has(k))grid.set(k,[]);grid.get(k).push([i,pt]);
- }));
- function nearest(coord){
-  let bestD=1e18,bestI=-1;
-  const gx=Math.floor(coord[0]/0.006),gy=Math.floor(coord[1]/0.005);
-  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
-   const cell=grid.get(key(gx+dx,gy+dy));if(!cell)continue;
-   for(const [i,pt] of cell){const d=distM(coord,pt);if(d<bestD){bestD=d;bestI=i}}
-  }
-  return bestD<=500?[bestI,Math.round(bestD)]:[-1,Math.round(bestD)];
- }
- const priority={'محطة فرعية':0,'محول':1,'RMU':2,'قاطع/مفتاح EOS':3,'مفتاح ABS':4,'فيوز':5};
- equipment.features.forEach(f=>{
-  const [i,d]=nearest(f.geometry.coordinates);
-  f.properties.f=i;f.properties.fd=d;f.properties.fc=i>=0?feeders[i].color:'#95a5a6';
-  f.properties.pr=priority[f.properties.k]??9;
- });
- paths.features.forEach(f=>{
-  const cs=f.geometry.coordinates;
-  const mid=[(cs[0][0]+cs[cs.length-1][0])/2,(cs[0][1]+cs[cs.length-1][1])/2];
-  let best=[-1,1e18];
-  [...cs,mid].forEach(c=>{const r=nearest(c);if(r[1]<best[1])best=r});
-  f.properties.f=best[0];f.properties.fd=best[1];f.properties.fc=best[0]>=0?feeders[best[0]].color:'#95a5a6';
- });
-}
-function feederNote(p){
- if(p.f==null||p.f<0)return '<br>ملاحظة: لا مغذٍّ معروفًا ضمن 500 متر من أقرب نص اسم مغذٍّ في الرسم.';
- const f=feeders[p.f],conf=p.fd<=100?'ثقة عالية':p.fd<=250?'ثقة متوسطة':'ثقة منخفضة';
- return '<br><span class="feeder-chip" style="background:'+f.color+'"></span>مربوط على مغذي: <b>'+f.name+'</b> ('+conf+'، أقرب نص اسم على بعد '+p.fd+' متر، ربط استنتاجي لا رسمي)<br><button onclick="showFeederByIndex('+p.f+')">عرض هذا المغذي على الخريطة</button>';
-}
-window.showFeederByIndex=i=>{if(feeders[i]){$('feederSelect').value=i;selectFeeder(feeders[i])}};
 function buildToggles(){
  const box=$('layerToggles');
  Object.keys(KINDS).forEach(k=>{box.insertAdjacentHTML('beforeend','<label><input type="checkbox" checked data-kind="'+k+'"> <span style="color:'+KINDS[k]+'">●</span> '+k+'</label>')});
  Object.entries(PATH_GROUPS).forEach(([g,v])=>{box.insertAdjacentHTML('beforeend','<label><input type="checkbox" checked data-path="'+g+'"> <span style="color:'+v[1]+'">━</span> '+v[0]+'</label>')});
  box.addEventListener('change',applyToggles);
  $('labelsToggle').addEventListener('change',applyToggles);
- $('feederColorToggle').addEventListener('change',applyColorMode);
 }
 function selectedKinds(){return [...document.querySelectorAll('[data-kind]:checked')].map(x=>x.dataset.kind)}
 function selectedPaths(){return [...document.querySelectorAll('[data-path]:checked')].map(x=>x.dataset.path)}
@@ -158,25 +114,19 @@ function applyToggles(){
  }
 }
 function kindColorExpr(){const e=['match',['get','k']];Object.entries(KINDS).forEach(([k,c])=>e.push(k,c));e.push('#333');return e}
-function applyColorMode(){
- if(!map||!map.getLayer('equipment'))return;
- const byFeeder=$('feederColorToggle').checked;
- map.setPaintProperty('equipment','circle-color',byFeeder?['coalesce',['get','fc'],'#95a5a6']:kindColorExpr());
- map.setPaintProperty('paths','line-color',byFeeder?['coalesce',['get','fc'],'#95a5a6']:['match',['get','g'],'overhead','#2471a3','underground','#c0392b','#7d6608']);
-}
 function initMap(){
  map=new maplibregl.Map({container:'map',style:{version:8,sources:{'osm-light':{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap contributors'},'osm-dark':{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:16,attribution:'Esri, HERE, Garmin, © OpenStreetMap contributors'},'osm-dark-ref':{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:16,attribution:'Esri'}},layers:[{id:'osm-light',type:'raster',source:'osm-light',layout:{visibility:isDark()?'none':'visible'}},{id:'osm-dark',type:'raster',source:'osm-dark',layout:{visibility:isDark()?'visible':'none'}},{id:'osm-dark-ref',type:'raster',source:'osm-dark-ref',layout:{visibility:isDark()?'visible':'none'}}]},center:[45.98,28.42],zoom:10});
  map.addControl(new maplibregl.NavigationControl(),'top-left');
  map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),'top-left');
  map.on('load',()=>{
   map.addSource('paths',{type:'geojson',data:paths});
-  map.addLayer({id:'paths',type:'line',source:'paths',paint:{'line-color':['coalesce',['get','fc'],'#95a5a6'],'line-width':['interpolate',['linear'],['zoom'],9,0.6,13,1.6,16,3],'line-opacity':0.75}});
+  map.addLayer({id:'paths',type:'line',source:'paths',paint:{'line-color':['match',['get','g'],'overhead','#2471a3','underground','#c0392b','#7d6608'],'line-width':['interpolate',['linear'],['zoom'],9,0.6,13,1.6,16,3],'line-opacity':0.75}});
   map.addSource('equipment',{type:'geojson',data:equipment,cluster:true,clusterMaxZoom:13,clusterRadius:45});
   map.addLayer({id:'clusters',type:'circle',source:'equipment',filter:['has','point_count'],paint:{'circle-color':'#07583f','circle-radius':['step',['get','point_count'],14,100,20,500,28],'circle-opacity':0.85}});
   map.addLayer({id:'cluster-count',type:'symbol',source:'equipment',filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-size':12},paint:{'text-color':'#fff'}});
-  map.addLayer({id:'equipment',type:'circle',source:'equipment',filter:['!',['has','point_count']],paint:{'circle-color':['coalesce',['get','fc'],'#95a5a6'],'circle-radius':['interpolate',['linear'],['zoom'],10,3,15,7],'circle-stroke-color':'#fff','circle-stroke-width':1}});
+  map.addLayer({id:'equipment',type:'circle',source:'equipment',filter:['!',['has','point_count']],paint:{'circle-color':kindColorExpr(),'circle-radius':['interpolate',['linear'],['zoom'],10,3,15,7],'circle-stroke-color':'#fff','circle-stroke-width':1}});
   map.addLayer({id:'equipment-labels',type:'symbol',source:'equipment',minzoom:13,filter:['all',['!',['has','point_count']],['!=',['get','n'],'']],layout:{'text-field':['get','n'],'text-size':['interpolate',['linear'],['zoom'],13,10,16,13],'text-anchor':'bottom','text-offset':[0,-0.9],'symbol-sort-key':['get','pr'],'text-allow-overlap':false,'text-ignore-placement':false,'text-optional':true},paint:{'text-color':isDark()?'#ffffff':'#17382f','text-halo-color':isDark()?'#0d1512':'#ffffff','text-halo-width':1.6}});
-  applyColorMode();applyToggles();applyTheme();
+  applyToggles();applyTheme();
   map.on('click','clusters',e=>{const f=map.queryRenderedFeatures(e.point,{layers:['clusters']})[0];map.getSource('equipment').getClusterExpansionZoom(f.properties.cluster_id).then(z=>map.easeTo({center:f.geometry.coordinates,zoom:z}))});
   map.on('click','equipment',e=>showEquipment(e.features[0]));
   map.on('click','paths',e=>{const f=e.features[0];new maplibregl.Popup().setLngLat(e.lngLat).setHTML('<div class="popup"><h3>'+PATH_GROUPS[f.properties.g][0]+'</h3>طبقة الرسم: '+f.properties.l+'<br>الإحداثية: '+e.lngLat.lat.toFixed(6)+', '+e.lngLat.lng.toFixed(6)+'<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+e.lngLat.lat+','+e.lngLat.lng+'">الذهاب للموقع</a></div>').addTo(map)});
@@ -185,7 +135,7 @@ function initMap(){
 }
 function showEquipment(f){
  const [lon,lat]=f.geometry.coordinates,p=f.properties;
- const html='<div class="popup"><h3>'+p.k+(p.n?' '+p.n:'')+'</h3>'+(p.c?'القدرة القريبة: '+p.c+'<br>':'')+feederNote(p)+'<br>الإحداثية: '+lat.toFixed(6)+', '+lon.toFixed(6)+'<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon+'">📍 الذهاب للموقع</a> <button onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+lat.toFixed(6)+', '+lon.toFixed(6)+'\')">نسخ الإحداثية</button></div>';
+ const html='<div class="popup"><h3>'+p.k+(p.n?' '+p.n:'')+'</h3>'+(p.c?'القدرة القريبة: '+p.c+'<br>':'')+'المغذي: بانتظار البيانات الرسمية<br>الإحداثية: '+lat.toFixed(6)+', '+lon.toFixed(6)+'<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon+'">📍 الذهاب للموقع</a> <button onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+lat.toFixed(6)+', '+lon.toFixed(6)+'\')">نسخ الإحداثية</button></div>';
  new maplibregl.Popup().setLngLat([lon,lat]).setHTML(html).addTo(map);
 }
 function setData(eqFeats,pathFeats){
@@ -197,39 +147,23 @@ function fitTo(coords){
  const b=new maplibregl.LngLatBounds(coords[0],coords[0]);coords.forEach(c=>b.extend(c));
  map.fitBounds(b,{padding:50,maxZoom:15});
 }
-function selectFeeder(f){
- currentFeeder=f;
- const pts=f.points.length?f.points:[[f.lon,f.lat]];
- const nearEq=equipment.features.filter(e=>pts.some(p=>distM(p,e.geometry.coordinates)<=500));
- const nearPaths=paths.features.filter(pa=>pa.geometry.coordinates.some(c=>pts.some(p=>distM(p,c)<=500)));
- const paintEq=nearEq.map(e=>({...e,properties:{...e.properties,fc:f.color}}));
- const paintPaths=nearPaths.map(e=>({...e,properties:{...e.properties,fc:f.color}}));
- setData(paintEq,paintPaths);
- fitTo(pts.concat(nearEq.slice(0,300).map(e=>e.geometry.coordinates)));
- $('status').innerHTML='<span class="feeder-chip" style="background:'+f.color+'"></span>المغذي <b>'+f.name+'</b>: يعرض '+nearEq.length.toLocaleString('ar')+' معدة و'+nearPaths.length.toLocaleString('ar')+' مقطع مسار ضمن 500 متر من نصوص اسم المغذي في الرسم. هذا ربط استنتاجي بالقرب المكاني، لا ربط رسمي.';
- $('results').innerHTML='';
-}
 function resetAll(){
- currentFeeder=null;$('feederSelect').value='';$('search').value='';$('results').innerHTML='';
+ $('search').value='';$('results').innerHTML='';
  setData(equipment.features,paths.features);map.flyTo({center:[45.98,28.42],zoom:10});
- $('status').textContent='تعرض الخريطة الشبكة كاملة. اضغط أي معدة أو ابحث عن مغذٍّ.';
+ $('status').textContent='تعرض الخريطة الشبكة كاملة. اضغط أي معدة أو ابحث برقم معدة. المغذي بانتظار البيانات الرسمية.';
 }
 function doSearch(){
  const q=$('search').value.trim();if(!q)return;
- const nq=norm(q);
- const f=feeders.find(x=>norm(x.name)===nq)||feeders.find(x=>norm(x.name).includes(nq)&&nq.length>=3);
- if(f){$('feederSelect').value=feeders.indexOf(f);selectFeeder(f);return}
  const hits=equipment.features.filter(e=>String(e.properties.n).toUpperCase().includes(q.toUpperCase())||e.properties.k.includes(q)).slice(0,30);
- if(!hits.length){$('status').textContent='لا نتيجة لبحثك في المعدات أو المغذيات. جرّب رقم محطة أو مغذٍّ مثل 6.22.';$('results').innerHTML='';return}
+ if(!hits.length){$('status').textContent='لا نتيجة لبحثك في المعدات. البحث بالمغذيات متوقف بانتظار ملف الربط الرسمي، جرّب رقم معدة مثل 18619.';$('results').innerHTML='';return}
  $('status').textContent='وجدت '+hits.length+' نتيجة، اضغط أي نتيجة للذهاب إليها على الخريطة:';
- $('results').innerHTML=hits.map((h,i)=>'<div class="result" data-i="'+i+'"><b>'+h.properties.k+' '+h.properties.n+'</b>'+(h.properties.c?' • القدرة '+h.properties.c:'')+(h.properties.f>=0?' • مربوط على مغذي: '+feeders[h.properties.f].name+' ('+h.properties.fd+' متر)':'')+' • '+h.geometry.coordinates[1].toFixed(5)+', '+h.geometry.coordinates[0].toFixed(5)+'</div>').join('');
+ $('results').innerHTML=hits.map((h,i)=>'<div class="result" data-i="'+i+'"><b>'+h.properties.k+' '+h.properties.n+'</b>'+(h.properties.c?' • القدرة القريبة '+h.properties.c:'')+' • المغذي: بانتظار البيانات الرسمية'+' • '+h.geometry.coordinates[1].toFixed(5)+', '+h.geometry.coordinates[0].toFixed(5)+'</div>').join('');
  document.querySelectorAll('.result').forEach(el=>el.onclick=()=>{const h=hits[+el.dataset.i];map.flyTo({center:h.geometry.coordinates,zoom:16});setTimeout(()=>showEquipment(h),700)});
  fitTo(hits.map(h=>h.geometry.coordinates));
 }
 $('searchBtn').onclick=doSearch;
 $('search').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch()});
 $('resetBtn').onclick=resetAll;
-$('feederSelect').onchange=e=>{if(e.target.value==='')resetAll();else selectFeeder(feeders[+e.target.value])};
 load().catch(err=>{$('status').textContent='تعذر تحميل بيانات الخريطة: '+err.message});
 </script>
 </body>
