@@ -158,7 +158,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261220-dashboard-12';
+const V='20261220-dashboard-13';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null;
@@ -217,7 +217,7 @@ function eqFeatures(filterFeeder){
  for(let i=0;i<rows.length;i++){const r=rows[i];
   if(filterFeeder&&EQ.feeders[r[6]]!==filterFeeder)continue;
   out.push({type:'Feature',id:i,geometry:{type:'Point',coordinates:[r[0],r[1]]},
-   properties:{i,k:EQ.kinds[r[2]],n:r[3],c:r[4],ic:r[5],f:EQ.feeders[r[6]]||'',col:r[7],rot:(ROT&&ROT[i]!=null)?ROT[i]:0,lab:r[3]?String(r[3])+(r[4]?'\n'+String(r[4]).replace('/',''):''):''}});}
+   properties:{i,k:EQ.kinds[r[2]],n:r[3],c:r[4],ic:r[5],f:EQ.feeders[r[6]]||'',col:r[7],rot:(ROT&&ROT[i]!=null)?-ROT[i]:0,lab:r[3]?String(r[3])+(r[4]?'\n'+String(r[4]).replace('/',''):''):''}});}
  return{type:'FeatureCollection',features:out};}
 function pathFeatures(){
  const out=[];
