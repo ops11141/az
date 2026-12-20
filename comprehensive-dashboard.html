@@ -125,7 +125,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </header>
 <div id="toolbar">
   <div class="searchwrap">
-    <input id="search" type="search" placeholder="ابحث برقم معدة مثل 18619، أو مغذٍّ 8.12، أو اسم مثل القيصومة المتنقلة" autocomplete="off">
+    <input id="search" type="search" placeholder="ابحث برقم معدة مثل 18619 أو ABS-132 أو RMU، أو مغذٍّ 8.12، أو اسم مثل القيصومة المتنقلة" autocomplete="off">
     <div id="results"></div>
   </div>
   <select id="stationSel"><option value="">كل المحطات</option></select>
@@ -158,10 +158,10 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261220-dashboard-13';
+const V='20261220-dashboard-14';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
-let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null;
+let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
 let curFeeder='', curStation='', baseMode='cad', focusEq=false, CAD=null, ROT=null;
 const KIND_LAYERS=[['محول','المحولات'],['محطة فرعية','المحطات الفرعية'],['RMU','RMU'],['فيوز','الفيوزات'],['مفتاح ABS','مفاتيح ABS'],['قاطع/مفتاح EOS','قواطع EOS'],['عمود','الأعمدة'],['وصلة/لحام','الوصلات'],['منظم جهد','منظمات الجهد'],['مكثف','المكثفات'],['ريكلوزر','الريكلوزر'],['برج','الأبراج']];
 const BASES={
@@ -233,6 +233,12 @@ function cadFeatures(){
  return{type:'FeatureCollection',features:out};}
 function sectorFeatures(){
  return{type:'FeatureCollection',features:((CAD&&CAD.sectors)||[]).map(s=>({type:'Feature',geometry:{type:'Point',coordinates:[s[0],s[1]]},properties:{t:s[2]}}))};}
+const TOOL_TYPES={ABS:['مفتاح ABS',1297],RMU:['RMU',4],EOS:['قاطع/مفتاح EOS',887],NUM:['معدة مرقمة من أداة المعدات',-1],ALNUM:['معدة مرقمة بحرف من أداة المعدات',-1],OTHER:['معدة من أداة المعدات',-1]};
+function toolFeatures(){
+ if(!TOOL)return{type:'FeatureCollection',features:[]};
+ return{type:'FeatureCollection',features:TOOL.rows.map((r,i)=>({type:'Feature',id:i,
+  geometry:{type:'Point',coordinates:[r[0],r[1]]},
+  properties:{i,t:r[2],n:r[3],k:TOOL_TYPES[r[2]][0],ic:TOOL_TYPES[r[2]][1],lab:r[3]}}))};}
 function addDataLayers(){
  if(!map.getSource('cad'))map.addSource('cad',{type:'geojson',data:cadFeatures()});
  if(!map.getSource('sectors'))map.addSource('sectors',{type:'geojson',data:sectorFeatures()});
@@ -240,6 +246,8 @@ function addDataLayers(){
  if(!map.getSource('fpath'))map.addSource('fpath',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
  if(!map.getSource('eq'))map.addSource('eq',{type:'geojson',data:eqFeatures(''),cluster:true,clusterMaxZoom:13,clusterRadius:46});
  if(!map.getSource('eqf'))map.addSource('eqf',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+ if(!map.getSource('tool'))map.addSource('tool',{type:'geojson',data:toolFeatures(),cluster:true,clusterMaxZoom:13,clusterRadius:46});
+ if(!map.getSource('toolf'))map.addSource('toolf',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
  const add=(l)=>{if(!map.getLayer(l.id))map.addLayer(l);};
  const cadVis=baseMode==='cad'?'visible':'none';
  const cadLine=(id,g,minzoom,color,width,opacity)=>add({id,type:'line',source:'cad',minzoom,
@@ -292,6 +300,31 @@ function addDataLayers(){
    paint:{'icon-color':['get','col'],'icon-halo-color':'rgba(0,0,0,.9)','icon-halo-width':1.1}});
  add({id:'eqf-labels',type:'symbol',source:'eqf',minzoom:11,filter:['!=',['get','n'],''],
    layout:labelLayout,paint:labelPaint});
+ add({id:'tool-clusters',type:'circle',source:'tool',filter:['has','point_count'],
+   paint:{'circle-color':'#17352e','circle-opacity':.88,'circle-stroke-color':'#57b8a2','circle-stroke-width':1,
+    'circle-radius':['step',['get','point_count'],12,50,15,300,19,1500,24]}});
+ add({id:'tool-cluster-count',type:'symbol',source:'tool',filter:['has','point_count'],
+   layout:{'text-field':['get','point_count_abbreviated'],'text-size':11,'text-allow-overlap':true,'text-ignore-placement':true,'text-font':['Open Sans Semibold']},
+   paint:{'text-color':'#dff5ee'}});
+ add({id:'tool-icons',type:'symbol',source:'tool',minzoom:13,filter:['all',['!',['has','point_count']],['>=',['get','ic'],0]],
+   layout:{'icon-image':['concat','ic-',['to-string',['get','ic']]],
+    'icon-size':['interpolate',['linear'],['zoom'],13,.42,15,.52,16,.6,18,.75,20,.9],
+    'icon-allow-overlap':true,'icon-ignore-placement':true},
+   paint:{'icon-color':'#9aa3ab','icon-halo-color':'rgba(0,0,0,.85)','icon-halo-width':1}});
+ add({id:'tool-points',type:'circle',source:'tool',minzoom:13,filter:['all',['!',['has','point_count']],['<',['get','ic'],0]],
+   paint:{'circle-radius':['interpolate',['linear'],['zoom'],13,2.2,16,3.2,19,4.4],
+    'circle-color':'#9aa3ab','circle-stroke-color':'rgba(0,0,0,.85)','circle-stroke-width':1}});
+ add({id:'tool-labels',type:'symbol',source:'tool',minzoom:14,filter:['!',['has','point_count']],
+   layout:{...labelLayout,'text-field':['get','lab']},paint:{...labelPaint,'text-color':'#cfd8dc'}});
+ add({id:'toolf-icons',type:'symbol',source:'toolf',filter:['>=',['get','ic'],0],
+   layout:{'icon-image':['concat','ic-',['to-string',['get','ic']]],
+    'icon-size':['interpolate',['linear'],['zoom'],11,.5,16,.85,19,1.1],
+    'icon-allow-overlap':true,'icon-ignore-placement':true},
+   paint:{'icon-color':'#57b8a2','icon-halo-color':'rgba(0,0,0,.9)','icon-halo-width':1.2}});
+ add({id:'toolf-points',type:'circle',source:'toolf',filter:['<',['get','ic'],0],
+   paint:{'circle-radius':6,'circle-color':'#57b8a2','circle-stroke-color':'#fff','circle-stroke-width':1.5}});
+ add({id:'toolf-labels',type:'symbol',source:'toolf',minzoom:11,
+   layout:{...labelLayout,'text-field':['get','lab']},paint:labelPaint});
  applyLayerToggles();
 }
 async function registerIcons(){
@@ -317,6 +350,15 @@ function applyLayerToggles(){
  vis('clusters',showEq);vis('cluster-count',showEq);vis('eq-icons',showEq);
  vis('eq-labels',showEq&&(!lb||lb.checked));
  vis('eqf-icons',showEqf);vis('eqf-labels',showEqf&&(!lb||lb.checked));
+ const toolTypes=[...document.querySelectorAll('#layers input[data-tool]:checked')].flatMap(x=>x.dataset.tool.split(','));
+ const toolFilter=['all',['!',['has','point_count']],['in',['get','t'],['literal',toolTypes]]];
+ if(map.getLayer('tool-icons'))map.setFilter('tool-icons',['all',toolFilter,['>=',['get','ic'],0]]);
+ if(map.getLayer('tool-points'))map.setFilter('tool-points',['all',toolFilter,['<',['get','ic'],0]]);
+ if(map.getLayer('tool-labels'))map.setFilter('tool-labels',toolFilter);
+ const showTool=!curFeeder||(rest&&rest.checked);
+ vis('tool-clusters',showTool);vis('tool-cluster-count',showTool);
+ vis('tool-icons',showTool);vis('tool-points',showTool);
+ vis('tool-labels',showTool&&(!lb||lb.checked));
 }
 function setStatus(html){$('status').innerHTML=html;}
 function showAll(){
@@ -324,7 +366,7 @@ function showAll(){
  map.getSource('eq').setData(eqFeatures(''));
  map.getSource('eqf').setData({type:'FeatureCollection',features:[]});
  map.getSource('fpath').setData({type:'FeatureCollection',features:[]});applyLayerToggles();
- setStatus(`تعرض الخريطة الشبكة كاملة: <b>${fmt(EQ.rows.length)}</b> معدة برموزها الحقيقية، منها <b>${fmt(EQ.linked)}</b> مربوطة بمغذٍّ رسمي ملوّنة بلونه. كبّر لترى الرموز والمسميات، واضغط أي معدة لبياناتها وزر الذهاب لموقعها.`);
+ setStatus(`تعرض الخريطة الشبكة كاملة: <b>${fmt(EQ.rows.length)}</b> معدة برموزها الحقيقية، منها <b>${fmt(EQ.linked)}</b> مربوطة بمغذٍّ رسمي ملوّنة بلونه. ومعها <b>${TOOL?fmt(TOOL.uniquePoints):0}</b> معدة من أداة «مواقع المعدات» بأرقامها وإحداثياتها. كبّر لترى الرموز والمسميات، واضغط أي معدة لبياناتها وزر الذهاب لموقعها.`);
  map.flyTo({center:[45.96,28.43],zoom:11});
 }
 async function showFeeder(id){
@@ -366,6 +408,20 @@ function openEq(i,fly){
   <button onclick="navigator.clipboard&&navigator.clipboard.writeText('${r[1].toFixed(6)}, ${r[0].toFixed(6)}');this.textContent='تم النسخ ✓'">نسخ الإحداثية</button></div></div>`;
  new maplibregl.Popup({maxWidth:'320px'}).setLngLat([r[0],r[1]]).setHTML(html).addTo(map);
 }
+function openTool(i,fly){
+ const r=TOOL.rows[i];if(!r)return;
+ const f=toolFeatures().features[i];
+ if(map.getSource('toolf'))map.getSource('toolf').setData({type:'FeatureCollection',features:[f]});
+ if(fly)map.flyTo({center:[r[0],r[1]],zoom:Math.max(map.getZoom(),16)});
+ const kind=TOOL_TYPES[r[2]][0],ic=TOOL_TYPES[r[2]][1];
+ const html=`<div class="pop"><h3>${ic>=0?iconSVG(ic,'#57b8a2',34):''} ${kind} ${r[3]}</h3>
+  <div class="row">من أداة «مواقع المعدات» في الموقع<br>
+  المغذي: <b>غير مربوط رسميًا في البيانات</b><br>
+  الإحداثية: ${r[1].toFixed(6)}, ${r[0].toFixed(6)}</div>
+  <div class="acts"><a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${r[1]},${r[0]}">📍 الذهاب للموقع</a>
+  <button onclick="navigator.clipboard&&navigator.clipboard.writeText('${r[1].toFixed(6)}, ${r[0].toFixed(6)}');this.textContent='تم النسخ ✓'">نسخ الإحداثية</button></div></div>`;
+ new maplibregl.Popup({maxWidth:'320px'}).setLngLat([r[0],r[1]]).setHTML(html).addTo(map);
+}
 function buildUI(){
  const ss=$('stationSel');
  for(const s of ST.numeric_stations.concat(ST.named_stations)){
@@ -394,14 +450,20 @@ function buildUI(){
   +`<label class="layer"><input type="checkbox" id="ly-oh" checked> ━━ خطوط هوائية (متصلة)</label>
     <label class="layer"><input type="checkbox" id="ly-ug" checked> ┄┄ كابلات أرضية (متقطعة)</label>
     <label class="layer"><input type="checkbox" id="ly-labels" checked> 🏷️ المسميات فوق الرموز</label>
-    <label class="layer"><input type="checkbox" id="ly-rest"> إظهار بقية الشبكة باهتة عند اختيار مغذٍّ</label>`;
+    <label class="layer"><input type="checkbox" id="ly-rest"> إظهار بقية الشبكة باهتة عند اختيار مغذٍّ</label>
+    <div class="small" style="margin:8px 0 4px">معدات أداة «مواقع المعدات» على الخريطة:</div>
+    <label class="layer"><input type="checkbox" data-tool="ABS" checked> مفاتيح ABS من الأداة</label>
+    <label class="layer"><input type="checkbox" data-tool="RMU" checked> RMU من الأداة</label>
+    <label class="layer"><input type="checkbox" data-tool="EOS" checked> قواطع EOS من الأداة</label>
+    <label class="layer"><input type="checkbox" data-tool="NUM,ALNUM,OTHER" checked> المعدات المرقمة من الأداة</label>`;
  layers.querySelectorAll('input').forEach(cb=>cb.onchange=applyLayerToggles);
  const legendItems=EQ.legend.map(l=>`<div class="li">${iconSVG(l.ic,'#d96c5f',18)} ${l.label}</div>`).join('');
  $('legend').innerHTML=legendItems
   +`<div class="li"><span class="sw"></span> خط هوائي متصل</div>
     <div class="li"><span class="sw dash"></span> كابل أرضي متقطع</div>`;
- $('stats').innerHTML=EQ.stats.map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
- $('sourceNote').textContent=EQ.sourceNote+' الخريطة الافتراضية رسمة GEO نفسها: حدود القطع والقطاعات والطرق من طبقاتها الهندسية على خلفية داكنة. الأقمار خيار ثانوي من Esri وصورتها عند حفر الباطن من 2020-06-08 بدقة 0.5م، ولا يوجد مصدر أحدث مجاني بلا مفتاح مرخّص لاستخدام عمل رسمي؛ البديل الأحدث Sentinel-2 2025 دقته 10م وترخيصه غير تجاري.';
+ $('stats').innerHTML=EQ.stats.map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('')
+  +(TOOL?`<div class="stat"><b>${fmt(TOOL.uniquePoints)}</b><span>معدة من أداة المعدات على الخريطة</span></div>`:'');
+ $('sourceNote').textContent=EQ.sourceNote+(TOOL?` أُضيفت معدات أداة «مواقع المعدات» كلها: ${fmt(TOOL.totalRows)} سجلًا صارت ${fmt(TOOL.uniquePoints)} نقطة فريدة بعد حذف التكرار الحرفي، منها ABS ${fmt(TOOL.counts.ABS)} وRMU ${fmt(TOOL.counts.RMU)} وEOS ${fmt(TOOL.counts.EOS)} ومرقمة ${fmt(TOOL.counts.NUM+TOOL.counts.ALNUM+TOOL.counts.OTHER)}، و${TOOL.invalid.length} بلا إحداثية صالحة فلا موقع لها. أرقام الأداة بنظام ترقيم مختلف عن رسمتي geo وFINAL فلم تُوحّد مع معدات اللوحة ولا نُسبت لمغذٍّ بالاستنتاج؛ تظهر رمادية برموز بلوكات ABS وRMU وEOS الحقيقية، والمرقمة بنقاط صغيرة لأن نوعها غير مصرّح في الأداة.`:'')+' الخريطة الافتراضية رسمة GEO نفسها: حدود القطع والقطاعات والطرق من طبقاتها الهندسية على خلفية داكنة. الأقمار خيار ثانوي من Esri وصورتها عند حفر الباطن من 2020-06-08 بدقة 0.5م، ولا يوجد مصدر أحدث مجاني بلا مفتاح مرخّص لاستخدام عمل رسمي؛ البديل الأحدث Sentinel-2 2025 دقته 10م وترخيصه غير تجاري.';
  $('panelToggle').onclick=()=>$('side').classList.toggle('open');
  setBase(localStorage.getItem('dash-base12')||'cad');
  buildSearch();
@@ -421,6 +483,11 @@ function buildSearch(){
   for(let i=0;i<EQ.rows.length&&out.length<40;i++){const r=EQ.rows[i];
    if(r[3]&&r[3].toLowerCase()===qn&&!seen.has(i)){seen.add(i);
     out.push({t:'e',i,label:`${EQ.kinds[r[2]]} ${r[3]}${r[4]?' • '+r[4]+' ك.ف.أ':''}${EQ.feeders[r[6]]?' • مغذي '+EQ.feeders[r[6]]:' • غير مربوط'}`});}}
+  if(TOOL){const seenT=new Set();
+   for(let i=0;i<TOOL.rows.length&&out.length<40;i++){const r=TOOL.rows[i];
+    const rn=r[3].replace(/[\s\-_]/g,'').toLowerCase();
+    if((rn===qn.replace(/[\s\-_]/g,'')||r[3].toLowerCase()===qn)&&!seenT.has(r[3]+r[0]+r[1])){seenT.add(r[3]+r[0]+r[1]);
+     out.push({t:'tool',i,label:`${TOOL_TYPES[r[2]][0]} ${r[3]} • من أداة المعدات • ${r[1].toFixed(6)}, ${r[0].toFixed(6)}`});}}}
   if(!out.length){
    if(!FINALONLY)FINALONLY=await getJSON('data/dashboard-final-only.json?v='+V);
    for(const it of FINALONLY.items){if(String(it.number||it.n||'').toLowerCase()===qn)
@@ -430,16 +497,17 @@ function buildSearch(){
    :'<div class="none">لا نتيجة مطابقة. جرّب رقم معدة أو مغذيًا بصيغة 8.12 أو اسمًا واضحًا.</div>';
   box.style.display='block';
   box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const o=out[+b.dataset.j];box.style.display='none';
-   if(o.t==='f')showFeeder(o.id);else if(o.t==='e')openEq(o.i,true);});
+   if(o.t==='f')showFeeder(o.id);else if(o.t==='e')openEq(o.i,true);else if(o.t==='tool')openTool(o.i,true);});
  }
 }
 async function init(){
  const t0=performance.now();
- [EQ,ST,ICONS,ROT]=await Promise.all([
+ [EQ,ST,ICONS,ROT,TOOL]=await Promise.all([
   getJSON('data/dashboard8-equipment.json?v='+V),
   getJSON('data/dashboard-stations.json?v='+V),
   getJSON('data/dashboard8-icons.json?v='+V),
-  getJSON('data/dashboard12-rotation.json?v='+V).catch(()=>null)]);
+  getJSON('data/dashboard12-rotation.json?v='+V).catch(()=>null),
+  getJSON('data/dashboard14-tool-equipment.json?v='+V).catch(()=>null)]);
  applyPalette();
  map=new maplibregl.Map({container:'map',style:styleFor('cad'),center:[45.96,28.43],zoom:11,
   attributionControl:{compact:true}});
@@ -465,6 +533,7 @@ async function init(){
  await iconsReady;
  if(qp.get('feeder'))await showFeeder(qp.get('feeder'));
  else if(qp.get('eq')){const i=EQ.rows.findIndex(r=>String(r[3])===qp.get('eq'));if(i>=0)openEq(i,true);}
+ if(qp.get('tool')&&TOOL){const i=TOOL.rows.findIndex(r=>r[3].toLowerCase()===qp.get('tool').toLowerCase());if(i>=0)openTool(i,true);}
  console.log('dashboard ready ms',Math.round(performance.now()-t0));
  map.on('click','clusters',async e=>{
   const f=map.queryRenderedFeatures(e.point,{layers:['clusters']})[0];
@@ -472,8 +541,14 @@ async function init(){
   map.easeTo({center:f.geometry.coordinates,zoom:z});});
  map.on('click','eq-icons',e=>openEq(e.features[0].properties.i,false));
  map.on('click','eqf-icons',e=>openEq(e.features[0].properties.i,false));
+ map.on('click','tool-icons',e=>openTool(e.features[0].properties.i,false));
+ map.on('click','tool-points',e=>openTool(e.features[0].properties.i,false));
+ map.on('click','tool-clusters',async e=>{
+  const f=map.queryRenderedFeatures(e.point,{layers:['tool-clusters']})[0];
+  const z=await map.getSource('tool').getClusterExpansionZoom(f.properties.cluster_id);
+  map.easeTo({center:f.geometry.coordinates,zoom:z});});
  map.on('click',e=>{
-  const eqHit=map.queryRenderedFeatures(e.point,{layers:['eq-icons','eqf-icons'].filter(id=>map.getLayer(id)&&map.getLayoutProperty(id,'visibility')!=='none')});
+  const eqHit=map.queryRenderedFeatures(e.point,{layers:['eq-icons','eqf-icons','tool-icons','tool-points'].filter(id=>map.getLayer(id)&&map.getLayoutProperty(id,'visibility')!=='none')});
   if(eqHit.length)return;
   const box=[[e.point.x-6,e.point.y-6],[e.point.x+6,e.point.y+6]];
   const lineLayers=['fpath-oh','fpath-ug','fpath-other','paths-oh','paths-ug','paths-other']
