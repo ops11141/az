@@ -182,6 +182,10 @@ let drawingComplete = false;
 let interactionCache;
 let interactionCacheCamera;
 let fastInteractionActive = false;
+// During HQ capture the canvas bitmap is enlarged beyond the device pixel
+// ratio; render() must use the capture ratio or the drawing is rendered
+// into only part of the bitmap (top-left quarter on a 1x display).
+let renderRatioOverride = null;
 let interactionStatusRestore = '';
 let restoreStatusAfterRender = '';
 let interactionSequence = 0;
@@ -1206,6 +1210,15 @@ function notifyParentReady() {
 // already finished loading; answer its pings so readiness is never lost.
 window.addEventListener('message', (event) => {
   if (event.data?.type === 'cad-viewer-ping' && drawingComplete) notifyParentReady();
+  // The embedding page's capture buttons must photograph THIS viewer (the
+  // sub-drawing on screen), through the exact same code as the full
+  // viewer's camera button. They previously exported a stale legacy SVG.
+  if (event.data?.type === 'cad-viewer-capture') {
+    captureCurrentDrawing().catch((error) => console.error(error));
+  }
+  if (event.data?.type === 'cad-viewer-share') {
+    shareCurrentDrawingFromViewer().catch((error) => console.error(error));
+  }
 });
 
 function resize() {
@@ -1465,7 +1478,7 @@ function renderSearchHighlights(ratio) {
 
 function render() {
   renderPending = false;
-  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const ratio = renderRatioOverride ?? Math.min(devicePixelRatio || 1, 2);
   if (renderInteractionPreview(ratio)) return;
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -1968,231 +1981,262 @@ function toggleCameraMenu() {
   button.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
-function detectCurrentFrameScreenBounds(options = {}) {
+function detectCurrentFrameScreenBounds() {
   if (!canvas || !canvas.width || !canvas.height) return null;
-  // Camera capture is intentionally independent of the search box.
-  // Always use the center of the CURRENT viewport, so a previous search
-  // can never cause the camera to capture another feeder.
-  const targetWorldX = (canvas.clientWidth / 2 - camera.x) / camera.scale;
-  const targetWorldY = (camera.y - canvas.clientHeight / 2) / camera.scale;
-
-  const ratio = Math.max(1, Math.min(devicePixelRatio || 1, 2));
-  const targetX = camera.x + targetWorldX * camera.scale;
-  const targetY = camera.y - targetWorldY * camera.scale;
-  const px = Math.round(targetX * ratio);
-  const py = Math.round(targetY * ratio);
-  if (px < 0 || py < 0 || px >= canvas.width || py >= canvas.height) return null;
+  // The sub-drawing frame must ENCLOSE the centre of the current viewport.
+  // The previous detector accepted any long cyan run anywhere on screen,
+  // so a neighbouring frame's border could be picked and the camera
+  // captured a different part of the sheet. Now a border only counts if
+  // the cyan run passes through the centre column/row, and the four
+  // borders must form a closed rectangle around the centre.
+  const ratio = canvas.width / Math.max(canvas.clientWidth, 1);
+  const px = Math.round(canvas.width / 2);
+  const py = Math.round(canvas.height / 2);
 
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const data = image.data;
-
-  // The drawing frames are cyan. Detect the frame color specifically instead
-  // of treating every long CAD line as a possible frame boundary.
   const isFramePixel = (x, y) => {
+    if (x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) return false;
     const o = (y * canvas.width + x) * 4;
     const red = data[o], green = data[o + 1], blue = data[o + 2], alpha = data[o + 3];
-    return alpha > 100 && red < 100 && green > 95 && blue > 120 &&
-      green + blue > red * 2 + 130;
+    return alpha > 100 && red < 110 && green > 90 && blue > 115 &&
+      green + blue > red * 2 + 120;
+  };
+  // Length of the contiguous cyan run through (x, y) along one axis,
+  // tolerating 1px anti-aliasing gaps.
+  const runThrough = (x, y, dx, dy) => {
+    if (!isFramePixel(x, y)) return 0;
+    let length = 1;
+    for (const sign of [1, -1]) {
+      let gap = 0;
+      for (let step = 1; ; step += 1) {
+        const nx = x + dx * sign * step, ny = y + dy * sign * step;
+        if (nx < 0 || ny < 0 || nx >= canvas.width || ny >= canvas.height) break;
+        if (isFramePixel(nx, ny)) { length += 1 + gap; gap = 0; }
+        else if (++gap > 1) break;
+      }
+    }
+    return length;
   };
 
-  const step = 2;
-  const minHRun = Math.max(40, Math.floor(canvas.width * (options.allowSmallFrame ? 0.16 : 0.45) / step));
-  const minVRun = Math.max(40, Math.floor(canvas.height * (options.allowSmallFrame ? 0.10 : 0.25) / step));
-
-  function horizontalRunAt(y) {
-    let best = 0, run = 0;
-    for (let x = 0; x < canvas.width; x += step) {
-      if (isFramePixel(x, y)) {
-        run += 1;
-        if (run > best) best = run;
-      } else run = 0;
+  const minHRun = Math.max(60, canvas.width * 0.18);
+  const minVRun = Math.max(60, canvas.height * 0.12);
+  const rowsAbove = [], rowsBelow = [], colsLeft = [], colsRight = [];
+  for (let y = py - 2; y >= 0 && rowsAbove.length < 14; y -= 1) {
+    if (isFramePixel(px, y) && runThrough(px, y, 1, 0) >= minHRun) {
+      rowsAbove.push(y);
+      while (y > 0 && isFramePixel(px, y - 1)) y -= 1; // skip border thickness
     }
-    return best;
   }
-
-  function verticalRunAt(x) {
-    let best = 0, run = 0;
-    for (let y = 0; y < canvas.height; y += step) {
-      if (isFramePixel(x, y)) {
-        run += 1;
-        if (run > best) best = run;
-      } else run = 0;
+  for (let y = py + 2; y < canvas.height && rowsBelow.length < 14; y += 1) {
+    if (isFramePixel(px, y) && runThrough(px, y, 1, 0) >= minHRun) {
+      rowsBelow.push(y);
+      while (y < canvas.height - 1 && isFramePixel(px, y + 1)) y += 1;
     }
-    return best;
   }
-
-  function findHorizontal(from, direction) {
-    const limit = direction < 0 ? 0 : canvas.height - 1;
-    for (let y = from; direction < 0 ? y >= limit : y <= limit; y += direction * step) {
-      if (horizontalRunAt(y) >= minHRun) return y;
+  for (let x = px - 2; x >= 0 && colsLeft.length < 14; x -= 1) {
+    if (isFramePixel(x, py) && runThrough(x, py, 0, 1) >= minVRun) {
+      colsLeft.push(x);
+      while (x > 0 && isFramePixel(x - 1, py)) x -= 1;
     }
-    return null;
   }
-
-  function findVertical(from, direction) {
-    const limit = direction < 0 ? 0 : canvas.width - 1;
-    for (let x = from; direction < 0 ? x >= limit : x <= limit; x += direction * step) {
-      if (verticalRunAt(x) >= minVRun) return x;
+  for (let x = px + 2; x < canvas.width && colsRight.length < 14; x += 1) {
+    if (isFramePixel(x, py) && runThrough(x, py, 0, 1) >= minVRun) {
+      colsRight.push(x);
+      while (x < canvas.width - 1 && isFramePixel(x + 1, py)) x += 1;
     }
-    return null;
   }
+  if (!rowsAbove.length || !rowsBelow.length || !colsLeft.length || !colsRight.length) return null;
 
-  const top = findHorizontal(py, -1);
-  const bottom = findHorizontal(py, 1);
-  const left = findVertical(px, -1);
-  const right = findVertical(px, 1);
-  if (top === null || bottom === null || left === null || right === null) return null;
+  // Border continuity between corners (sampled), so internal cyan bus
+  // lines crossing the centre cannot masquerade as a frame.
+  const edgeCoverage = (x1, y1, x2, y2) => {
+    const steps = Math.max(8, Math.floor(Math.hypot(x2 - x1, y2 - y1) / 3));
+    let hits = 0;
+    for (let i = 0; i <= steps; i += 1) {
+      const x = Math.round(x1 + (x2 - x1) * i / steps);
+      const y = Math.round(y1 + (y2 - y1) * i / steps);
+      if (isFramePixel(x, y) || isFramePixel(x + 1, y) || isFramePixel(x - 1, y)
+        || isFramePixel(x, y + 1) || isFramePixel(x, y - 1)) hits += 1;
+    }
+    return hits / (steps + 1);
+  };
 
-  const minWidth = canvas.width * (options.allowSmallFrame ? 0.10 : 0.35);
-  const minHeight = canvas.height * (options.allowSmallFrame ? 0.06 : 0.15);
-  if (right - left < minWidth || bottom - top < minHeight) return null;
-
+  let best = null;
+  for (const top of rowsAbove) for (const bottom of rowsBelow)
+    for (const left of colsLeft) for (const right of colsRight) {
+      const width = right - left, height = bottom - top;
+      if (width < canvas.width * 0.08 || height < canvas.height * 0.05) continue;
+      const aspect = width / height;
+      if (aspect < 0.15 || aspect > 6) continue;
+      if (edgeCoverage(left, top, right, top) < 0.82) continue;
+      if (edgeCoverage(left, bottom, right, bottom) < 0.82) continue;
+      if (edgeCoverage(left, top, left, bottom) < 0.82) continue;
+      if (edgeCoverage(right, top, right, bottom) < 0.82) continue;
+      const area = width * height;
+      // Smallest closed frame enclosing the centre is the sub-drawing
+      // the user is looking at, not an outer sheet/sector frame.
+      if (!best || area < best.area) best = { left, top, right, bottom, area };
+    }
+  if (!best) return null;
   return {
-    left: left / ratio,
-    top: top / ratio,
-    right: right / ratio,
-    bottom: bottom / ratio,
+    left: best.left / ratio,
+    top: best.top / ratio,
+    right: best.right / ratio,
+    bottom: best.bottom / ratio,
   };
 }
-
 
 async function waitForDrawingFrame() {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
 
-async function captureCurrentDrawing() {
-  if (!canvas || !canvas.width || !canvas.height) return;
-
+// Re-render a world rectangle into a high-resolution PNG blob. The vector
+// drawing is redrawn at capture size, so small feeder details stay sharp
+// when the image is zoomed; this is never an enlarged phone screenshot.
+async function renderWorldRectToPngBlob(world) {
+  const worldWidth = Math.max(world.right - world.left, 1e-9);
+  const worldHeight = Math.max(world.top - world.bottom, 1e-9);
+  const centerX = (world.left + world.right) / 2;
+  const centerY = (world.top + world.bottom) / 2;
+  // Long side 4800px, aspect preserved exactly, no letterbox distortion.
+  const outputPixelRatio = 2;
+  const longCssSide = 2400;
+  const outputCssWidth = worldWidth >= worldHeight
+    ? longCssSide : Math.max(320, Math.round(longCssSide * worldWidth / worldHeight));
+  const outputCssHeight = worldHeight > worldWidth
+    ? longCssSide : Math.max(320, Math.round(longCssSide * worldHeight / worldWidth));
   const savedCamera = { ...camera };
-  let frame = detectCurrentFrameScreenBounds();
-  let captureWorld = null;
-
-  // On phones the complete cyan frame can be larger than the viewport.
-  // Temporarily zoom out and center on the searched item until all four
-  // frame borders are visible. The user's current zoom is restored afterwards.
-  if (!frame) {
-    // Search is deliberately ignored during capture. Zoom out around
-    // the CURRENT viewport center until the feeder frame is detectable.
-    const targetWorldX = (canvas.clientWidth / 2 - savedCamera.x) / savedCamera.scale;
-    const targetWorldY = (savedCamera.y - canvas.clientHeight / 2) / savedCamera.scale;
-
-    // If the current feeder is larger than the phone viewport, zoom out
-    // around the current view center until its frame becomes detectable.
-    for (let attempt = 0; attempt < 7 && !frame; attempt += 1) {
-      const factor = attempt === 0 ? 0.72 : 0.68;
-      camera.scale = Math.max(camera.scale * factor, 0.000001);
-      camera.x = canvas.clientWidth / 2 - targetWorldX * camera.scale;
-      camera.y = canvas.clientHeight / 2 + targetWorldY * camera.scale;
-      scheduleRender();
-      await waitForDrawingFrame();
-      frame = detectCurrentFrameScreenBounds({ allowSmallFrame: true });
-    }
-  }
-
-  if (frame) {
-    // Frame coordinates must be converted using the camera that produced
-    // the detected frame (important when the phone had to zoom out first).
-    const frameCamera = { ...camera };
-    const pad = 5;
-    const left = Math.max(0, frame.left - pad);
-    const top = Math.max(0, frame.top - pad);
-    const right = Math.min(canvas.clientWidth, frame.right + pad);
-    const bottom = Math.min(canvas.clientHeight, frame.bottom + pad);
-    const worldLeft = (left - frameCamera.x) / frameCamera.scale;
-    const worldRight = (right - frameCamera.x) / frameCamera.scale;
-    const worldTop = (frameCamera.y - top) / frameCamera.scale;
-    const worldBottom = (frameCamera.y - bottom) / frameCamera.scale;
-    const worldWidth = Math.max(worldRight - worldLeft, 1e-9);
-    const worldHeight = Math.max(worldTop - worldBottom, 1e-9);
-    const centerX = (worldLeft + worldRight) / 2;
-    const centerY = (worldTop + worldBottom) / 2;
-
-    // Render the vector drawing again into a large temporary canvas.
-    // This is the key mobile improvement: we do NOT enlarge a tiny phone
-    // screenshot. Lines and text are redrawn at high resolution.
-    const outputCssWidth = 1600;
-    const outputCssHeight = Math.max(800, Math.round(outputCssWidth * worldHeight / worldWidth));
-    const outputPixelRatio = 2;
-    const outputWidth = outputCssWidth * outputPixelRatio;
-    const outputHeight = outputCssHeight * outputPixelRatio;
-
-    const originalStyle = canvas.getAttribute('style');
-    const originalWidth = canvas.width;
-    const originalHeight = canvas.height;
-
+  const originalStyle = canvas.getAttribute('style');
+  const originalWidth = canvas.width;
+  const originalHeight = canvas.height;
+  const wasFastInteraction = fastInteractionActive;
+  try {
+    fastInteractionActive = false;
+    const fitScale = Math.min(outputCssWidth / worldWidth, outputCssHeight / worldHeight);
     camera = {
-      scale: Math.min(outputCssWidth / worldWidth, outputCssHeight / worldHeight) * 0.97,
-      x: outputCssWidth / 2 - centerX * Math.min(outputCssWidth / worldWidth, outputCssHeight / worldHeight) * 0.97,
-      y: outputCssHeight / 2 + centerY * Math.min(outputCssWidth / worldWidth, outputCssHeight / worldHeight) * 0.97,
+      scale: fitScale,
+      x: outputCssWidth / 2 - centerX * fitScale,
+      y: outputCssHeight / 2 + centerY * fitScale,
     };
-
-    // Move the real canvas off-screen while it is temporarily enlarged.
-    // Keeping it mounted preserves all existing rendering code and text/font
-    // handling, while the user never sees the temporary capture surface.
     canvas.style.position = 'fixed';
     canvas.style.left = '-20000px';
     canvas.style.top = '0';
     canvas.style.width = outputCssWidth + 'px';
     canvas.style.height = outputCssHeight + 'px';
     canvas.style.visibility = 'hidden';
-    canvas.width = outputWidth;
-    canvas.height = outputHeight;
-
+    canvas.width = outputCssWidth * outputPixelRatio;
+    canvas.height = outputCssHeight * outputPixelRatio;
+    renderRatioOverride = outputPixelRatio;
     render();
     await waitForDrawingFrame();
-
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-
+    if (!blob) throw new Error('تعذر إنشاء صورة الرسم');
+    return blob;
+  } finally {
+    renderRatioOverride = null;
+    fastInteractionActive = wasFastInteraction;
     canvas.width = originalWidth;
     canvas.height = originalHeight;
     if (originalStyle === null) canvas.removeAttribute('style');
     else canvas.setAttribute('style', originalStyle);
-
     camera = savedCamera;
     interactionCache = undefined;
     interactionCacheCamera = undefined;
     scheduleRender();
-
-    if (!blob) throw new Error('تعذر إنشاء صورة الرسم');
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const name = 'feeder-frame-hq-' + stamp + '.png';
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    return;
   }
+}
 
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  camera = savedCamera;
-  scheduleRender();
+async function captureCurrentDrawingBlob() {
+  if (!canvas || !canvas.width || !canvas.height) throw new Error('العارض لم يجهز بعد');
+  const savedCamera = { ...camera };
+  const wasFastInteraction = fastInteractionActive;
+  try {
+    // Detection must run on the real drawing, not a scaled interaction
+    // preview, at exactly the camera the user is looking through.
+    fastInteractionActive = false;
+    camera = { ...savedCamera };
+    render();
+    let frame = detectCurrentFrameScreenBounds();
+    let frameCamera = { ...camera };
+    if (!frame) {
+      // The sub-drawing frame is larger than the viewport (zoomed in on
+      // detail): zoom out around the SAME centre world point until the
+      // whole frame enclosing it is visible. The centre never moves, so
+      // the captured frame is the one the user is inside, never a neighbour.
+      const targetWorldX = (canvas.clientWidth / 2 - savedCamera.x) / savedCamera.scale;
+      const targetWorldY = (savedCamera.y - canvas.clientHeight / 2) / savedCamera.scale;
+      for (let attempt = 0; attempt < 8 && !frame; attempt += 1) {
+        camera.scale = Math.max(camera.scale * 0.66, 1e-9);
+        camera.x = canvas.clientWidth / 2 - targetWorldX * camera.scale;
+        camera.y = canvas.clientHeight / 2 + targetWorldY * camera.scale;
+        render();
+        frame = detectCurrentFrameScreenBounds();
+        frameCamera = { ...camera };
+      }
+    }
+    if (frame) {
+      const pad = 6;
+      const left = Math.max(0, frame.left - pad);
+      const top = Math.max(0, frame.top - pad);
+      const right = Math.min(canvas.clientWidth, frame.right + pad);
+      const bottom = Math.min(canvas.clientHeight, frame.bottom + pad);
+      return {
+        blob: await renderWorldRectToPngBlob({
+          left: (left - frameCamera.x) / frameCamera.scale,
+          right: (right - frameCamera.x) / frameCamera.scale,
+          top: (frameCamera.y - top) / frameCamera.scale,
+          bottom: (frameCamera.y - bottom) / frameCamera.scale,
+        }),
+        kind: 'frame',
+      };
+    }
+    // No enclosing frame found: capture exactly what the user sees now,
+    // re-rendered at high resolution. Never another part of the sheet.
+    return {
+      blob: await renderWorldRectToPngBlob({
+        left: (0 - savedCamera.x) / savedCamera.scale,
+        right: (canvas.clientWidth - savedCamera.x) / savedCamera.scale,
+        top: savedCamera.y / savedCamera.scale,
+        bottom: (savedCamera.y - canvas.clientHeight) / savedCamera.scale,
+      }),
+      kind: 'view',
+    };
+  } finally {
+    fastInteractionActive = wasFastInteraction;
+    camera = savedCamera;
+    interactionCache = undefined;
+    interactionCacheCamera = undefined;
+    scheduleRender();
+  }
+}
 
-  if (!blob) throw new Error('تعذر إنشاء صورة الرسم');
+function downloadCaptureBlob(blob, kind) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'feeder-drawing-' + stamp + '.png';
+  link.download = (kind === 'frame' ? 'feeder-frame-hq-' : 'feeder-view-hq-') + stamp + '.png';
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
+
+async function captureCurrentDrawing() {
+  const { blob, kind } = await captureCurrentDrawingBlob();
+  downloadCaptureBlob(blob, kind);
+}
+
 async function shareCurrentDrawingFromViewer() {
-  if (!canvas || !canvas.width || !canvas.height) return;
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('تعذر إنشاء صورة الرسم');
+  const { blob, kind } = await captureCurrentDrawingBlob();
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const file = new File([blob], 'feeder-drawing-' + stamp + '.png', { type: 'image/png' });
+  const file = new File([blob], (kind === 'frame' ? 'feeder-frame-hq-' : 'feeder-view-hq-') + stamp + '.png', { type: 'image/png' });
   if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
     await navigator.share({ title: 'رسم المغذي', text: 'رسم كهربائي', files: [file] });
   } else {
-    await captureCurrentDrawing();
+    downloadCaptureBlob(blob, kind);
   }
 }
 
