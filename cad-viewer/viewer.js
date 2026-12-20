@@ -2088,6 +2088,57 @@ function detectCurrentFrameScreenBounds() {
   };
 }
 
+// Bounds of the actual drawing content inside a detected frame, in CSS
+// pixels. Many sub-drawing frames are much larger than the feeder drawn
+// inside them (content in one corner, the rest empty black), so capturing
+// the whole frame wastes most of the image. Scanning the rendered pixels
+// inside the frame finds every line, number and label actually drawn;
+// the capture then crops to that content plus a margin. Returns null
+// when no content is found or the content already fills the frame.
+function detectFrameContentScreenBounds(frame) {
+  if (!canvas || !canvas.width || !canvas.height) return null;
+  const ratio = canvas.width / Math.max(canvas.clientWidth, 1);
+  // Shrink past the frame border itself so its cyan lines do not count
+  // as content and force the crop back to the full frame.
+  const inset = Math.max(3, Math.round(3 * ratio));
+  const x0 = Math.max(0, Math.round(frame.left * ratio) + inset);
+  const x1 = Math.min(canvas.width - 1, Math.round(frame.right * ratio) - inset);
+  const y0 = Math.max(0, Math.round(frame.top * ratio) + inset);
+  const y1 = Math.min(canvas.height - 1, Math.round(frame.bottom * ratio) - inset);
+  if (x1 <= x0 || y1 <= y0) return null;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const image = ctx.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+  const data = image.data;
+  const width = image.width;
+  let minX = width, maxX = -1, minY = image.height, maxY = -1;
+  for (let y = 0; y < image.height; y += 1) {
+    const row = y * width * 4;
+    for (let x = 0; x < width; x += 1) {
+      const o = row + x * 4;
+      // Background is black; any clearly lit pixel is drawing content.
+      // The threshold stays low so dim lines and small text count.
+      if (data[o + 3] > 100 && (data[o] > 28 || data[o + 1] > 28 || data[o + 2] > 28)) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return null;
+  const content = {
+    left: (x0 + minX) / ratio,
+    right: (x0 + maxX) / ratio,
+    top: (y0 + minY) / ratio,
+    bottom: (y0 + maxY) / ratio,
+  };
+  const frameArea = Math.max((frame.right - frame.left) * (frame.bottom - frame.top), 1e-9);
+  const contentArea = (content.right - content.left) * (content.bottom - content.top);
+  // Content already fills the frame: keep the whole frame as before.
+  if (contentArea >= frameArea * 0.85) return null;
+  return content;
+}
+
 async function waitForDrawingFrame() {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
@@ -2177,11 +2228,27 @@ async function captureCurrentDrawingBlob() {
       }
     }
     if (frame) {
-      const pad = 6;
-      const left = Math.max(0, frame.left - pad);
-      const top = Math.max(0, frame.top - pad);
-      const right = Math.min(canvas.clientWidth, frame.right + pad);
-      const bottom = Math.min(canvas.clientHeight, frame.bottom + pad);
+      // Crop to the drawing content inside the frame when the frame is
+      // mostly empty, so the sub-drawing fills the captured image
+      // instead of sitting in one corner of black space. The margin
+      // keeps every detail, number and label clear of the edges, and
+      // the crop never extends beyond the frame itself.
+      const content = detectFrameContentScreenBounds(frame);
+      let left, top, right, bottom;
+      if (content) {
+        const marginX = Math.max(14, (content.right - content.left) * 0.035);
+        const marginY = Math.max(14, (content.bottom - content.top) * 0.035);
+        left = Math.max(frame.left, content.left - marginX);
+        top = Math.max(frame.top, content.top - marginY);
+        right = Math.min(frame.right, content.right + marginX);
+        bottom = Math.min(frame.bottom, content.bottom + marginY);
+      } else {
+        const pad = 6;
+        left = Math.max(0, frame.left - pad);
+        top = Math.max(0, frame.top - pad);
+        right = Math.min(canvas.clientWidth, frame.right + pad);
+        bottom = Math.min(canvas.clientHeight, frame.bottom + pad);
+      }
       return {
         blob: await renderWorldRectToPngBlob({
           left: (left - frameCamera.x) / frameCamera.scale,
