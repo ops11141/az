@@ -610,14 +610,14 @@ onclick="loadDatabase()"
 <div class="muted">قارئ DWG داخلي يعمل داخل الموقع نفسه، مع البحث داخل النصوص والتكبير والتحريك.</div>
 </div>
 <div class="drawing-actions">
-<a class="btn btn-light" href="cad-viewer/index.html?v=20261220-sector-frame-fix-1&file=../cad/FINAL%20DISPATCH%20-%20UPDATE.dwg&open=cad" target="_blank" rel="noopener">فتح القارئ كاملًا</a>
+<a class="btn btn-light" href="cad-viewer/index.html?v=20261220-fit-zoom-fix-1&file=../cad/FINAL%20DISPATCH%20-%20UPDATE.dwg&open=cad" target="_blank" rel="noopener">فتح القارئ كاملًا</a>
 <a class="btn btn-green" href="cad/FINAL%20DISPATCH%20-%20UPDATE.dwg" target="_blank" rel="noopener">فتح ملف DWG</a>
 </div>
 </div>
 
 <div id="fullDrawingStatus" class="status">جاري تحميل قارئ DWG...</div>
 <div class="vector-drawing-viewport" style="height:75vh;min-height:520px">
-  <iframe id="vectorDrawingFrame" src="cad-viewer/index.html?v=20261220-sector-frame-fix-1&file=../cad/FINAL%20DISPATCH%20-%20UPDATE.dwg&open=cad" title="قارئ DWG الداخلي" loading="eager" allow="fullscreen"></iframe>
+  <iframe id="vectorDrawingFrame" src="cad-viewer/index.html?v=20261220-fit-zoom-fix-1&file=../cad/FINAL%20DISPATCH%20-%20UPDATE.dwg&open=cad" title="قارئ DWG الداخلي" loading="eager" allow="fullscreen"></iframe>
 </div>
 <div class="drawing-help">استخدم مربع البحث داخل القارئ للعثور على F-8.13 أو أي نص موجود في الرسم. يدعم التكبير والتحريك على الكمبيوتر والجوال.</div>
 
@@ -1831,17 +1831,20 @@ function initVectorDrawing(){
       if(s) s.textContent="اكتب النص أو رقم المعدة ثم اضغط بحث.";
       enableVectorPan();
     }catch(e){
-      console.error(e);
-      setVectorStatus("⏳ الرسم كبير ويجري تحميله...","status");
+      // HTML DWG viewer frame: readiness arrives via postMessage instead.
+      setVectorStatus("⏳ جاري تحميل الرسم داخل القارئ...","status");
     }
   };
 
   frame.addEventListener("load",ready);
-  setTimeout(()=>{
-    if(!vectorSvgRoot){
-      setVectorStatus("⏳ ما زال الرسم المتجهي قيد التحميل — انتظر حتى يكتمل تحميل الملف.","status");
+  // The embedded frame is the HTML DWG viewer, not an SVG document, so the
+  // SVG probe above never succeeds; the viewer itself signals readiness.
+  window.addEventListener("message",(event)=>{
+    if(event.data?.type==="cad-viewer-ready"){
+      if(fallback) fallback.hidden=true;
+      setVectorStatus("✅ تم فتح الرسم. جاهز للبحث والتكبير.","status");
     }
-  },15000);
+  });
 }
 function toggleDrawingExportMenu(){
   const menu=document.getElementById("drawingExportTopMenu");

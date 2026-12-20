@@ -142,6 +142,10 @@ let textItems;
 let textLayoutMode;
 let bounds;
 let batchBounds;
+// Per-item bounds of visible geometry, used to fit the sheet itself rather
+// than a few stray entities far outside it.
+let fitSamples;
+let lastFitCamera;
 let camera;
 let renderPending = false;
 let openedAt = 0;
@@ -380,6 +384,8 @@ function resetViewer() {
   textLayoutMode = 'fast';
   bounds = emptyBounds();
   batchBounds = [];
+  fitSamples = [];
+  lastFitCamera = undefined;
   camera = { scale: 1, x: 0, y: 0 };
   entityCount = 0;
   unsupportedCount = 0;
@@ -811,8 +817,12 @@ function consumeModelBatch(batch) {
     else if (stage === 'text') {
       const item = textFromEntity(entity);
       if (item) directTexts.push(item);
-    } else if (paths[stage] && addGeometry(styledPath(paths, stage, colorStyleForEntity(entity)), entity, localBounds[stage])) {
-      // Added to its stage.
+    } else if (paths[stage]) {
+      const entityBounds = emptyBounds();
+      if (addGeometry(styledPath(paths, stage, colorStyleForEntity(entity)), entity, entityBounds)) {
+        includeBounds(localBounds[stage], entityBounds);
+        if (Number.isFinite(entityBounds.minX)) fitSamples.push(entityBounds);
+      } else unsupportedCount += 1;
     } else unsupportedCount += 1;
   }
   for (const stage of STAGES) {
@@ -983,18 +993,22 @@ function appendReference(reference, chunkPaths, chunkBounds, chunkTexts) {
     const matrix = (correction.x || correction.y)
       ? baseMatrix.translate(correction.x, correction.y)
       : baseMatrix;
+    const referenceBounds = emptyBounds();
     if (reference.type === 'DIMENSION') {
       for (const sourceStage of ['outline', 'curves', 'annotation']) {
         for (const [style, path] of block.paths[sourceStage]) appendStyledPath(chunkPaths.annotation, path, matrix, inheritColorStyle(style, reference));
         includeBounds(chunkBounds.annotation, block.bounds[sourceStage], matrix);
+        includeBounds(referenceBounds, block.bounds[sourceStage], matrix);
       }
     } else {
       for (const stage of STAGES) {
         if (stage.key === 'text') continue;
         for (const [style, path] of block.paths[stage.key]) appendStyledPath(chunkPaths[stage.key], path, matrix, inheritColorStyle(style, reference));
         includeBounds(chunkBounds[stage.key], block.bounds[stage.key], matrix);
+        includeBounds(referenceBounds, block.bounds[stage.key], matrix);
       }
     }
+    if (Number.isFinite(referenceBounds.minX)) fitSamples.push(referenceBounds);
     for (const item of block.texts) {
       chunkTexts.push(transformTextItem(item, matrix, inheritColorStyle(item.style, reference)));
     }
@@ -1170,6 +1184,7 @@ async function revealStages(generation, timing, summary) {
     remainder: remainder ? t('unsupported', { count: remainder.toLocaleString() }) : '',
   });
   drawingComplete = true;
+  try { window.parent?.postMessage({ type: 'cad-viewer-ready' }, '*'); } catch { /* not embedded */ }
   finishDrawingLoad();
   bindCanvasInteractions();
   openButton.disabled = false;
@@ -1183,20 +1198,57 @@ function resize() {
   modelViewer.resize();
   interactionCache = undefined;
   interactionCacheCamera = undefined;
+  // The embedded pane can settle to its final size after the first fit;
+  // refit on resize while the user has not moved the camera themselves.
+  if (activeRenderer === 'cad' && lastFitCamera && camera
+    && Math.abs(camera.scale - lastFitCamera.scale) < 1e-12
+    && Math.abs(camera.x - lastFitCamera.x) < 0.5
+    && Math.abs(camera.y - lastFitCamera.y) < 0.5
+    && Number.isFinite(bounds?.minX)) {
+    fitView();
+    return;
+  }
   scheduleRender();
 }
 
 function robustFitBounds() {
-  if (batchBounds.length < 12) return bounds;
-  const xs = batchBounds.flatMap((item) => [item.minX, item.maxX]).filter(Number.isFinite).sort((a, b) => a - b);
-  const ys = batchBounds.flatMap((item) => [item.minY, item.maxY]).filter(Number.isFinite).sort((a, b) => a - b);
+  // Fit the sheet, not stray entities: a handful of visible items far
+  // outside the drawing (or one huge frame) used to inflate the bounds so
+  // the sheet rendered tiny in a corner, and zooming around the empty
+  // screen centre then pushed it out of view. Per-item samples let the
+  // dense body of the drawing define the fit; nearby edge content is
+  // pulled back in, only far outliers stay outside the initial view
+  // (they remain reachable by panning or zooming out).
+  const samples = (fitSamples ?? []).filter((item) => Number.isFinite(item.minX) && Number.isFinite(item.maxX)
+    && Number.isFinite(item.minY) && Number.isFinite(item.maxY));
+  if (samples.length < 50) return bounds;
+  const xs = samples.flatMap((item) => [item.minX, item.maxX]).sort((a, b) => a - b);
+  const ys = samples.flatMap((item) => [item.minY, item.maxY]).sort((a, b) => a - b);
   const percentile = (values, fraction) => values[Math.min(values.length - 1, Math.floor(values.length * fraction))];
-  const candidate = { minX: percentile(xs, 0.02), maxX: percentile(xs, 0.98), minY: percentile(ys, 0.02), maxY: percentile(ys, 0.98) };
+  let candidate = {
+    minX: percentile(xs, 0.005), maxX: percentile(xs, 0.995),
+    minY: percentile(ys, 0.005), maxY: percentile(ys, 0.995),
+  };
   const fullWidth = bounds.maxX - bounds.minX;
   const fullHeight = bounds.maxY - bounds.minY;
-  const candidateWidth = candidate.maxX - candidate.minX;
-  const candidateHeight = candidate.maxY - candidate.minY;
-  return fullWidth > candidateWidth * 10 || fullHeight > candidateHeight * 10 ? candidate : bounds;
+  // Normal drawing: the dense body already spans the sheet, fit it all.
+  if (candidate.maxX - candidate.minX > fullWidth * 0.85
+    && candidate.maxY - candidate.minY > fullHeight * 0.85) return bounds;
+  // Grow back over any content adjoining the dense body, twice, so real
+  // edge substations are not cropped; distant strays stay excluded.
+  for (let pass = 0; pass < 2; pass += 1) {
+    const growX = (candidate.maxX - candidate.minX) * 0.25;
+    const growY = (candidate.maxY - candidate.minY) * 0.25;
+    const grown = emptyBounds();
+    for (const item of samples) {
+      if (item.maxX < candidate.minX - growX || item.minX > candidate.maxX + growX
+        || item.maxY < candidate.minY - growY || item.minY > candidate.maxY + growY) continue;
+      includeBounds(grown, item);
+    }
+    if (!Number.isFinite(grown.minX)) break;
+    candidate = grown;
+  }
+  return candidate;
 }
 
 function fitView() {
@@ -1212,6 +1264,7 @@ function fitView() {
   camera.scale = Math.min(canvas.clientWidth / width, canvas.clientHeight / height) * 0.92;
   camera.x = canvas.clientWidth / 2 - (target.minX + target.maxX) / 2 * camera.scale;
   camera.y = canvas.clientHeight / 2 + (target.minY + target.maxY) / 2 * camera.scale;
+  lastFitCamera = { ...camera };
   fitButton.disabled = false;
   scheduleRender();
 }
@@ -1405,7 +1458,7 @@ async function openCadBuffer(name, buffer) {
   setLoading(true);
   openedAt = performance.now();
   setStatus('reading', { name });
-  worker = new Worker('./parser-worker.js?v=20261220-sector-frame-fix-1', { type: 'module' });
+  worker = new Worker('./parser-worker.js?v=20261220-fit-zoom-fix-1', { type: 'module' });
   worker.onmessage = ({ data }) => {
     if (generation !== loadGeneration) return;
     if (data.type === 'phase') setStatus(data.phase === 'decode' ? 'decoding' : 'initializingParser');
