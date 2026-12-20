@@ -163,10 +163,16 @@ let hiddenLayerNames = new Set();
 // Sector-boundary geometry is hidden by default: in the dispatch drawing it
 // renders as a large magenta frame covering the middle of the sheet. Its
 // text labels stay visible/searchable, and the toolbar button can show the
-// boundary again (persisted, applied on reload).
+// boundary again for this tab session only. It must NOT persist across
+// visits: a saved 'show' choice made the frame reappear on every open even
+// after the fix, which looked like the fix never landed. sessionStorage
+// survives the button's reload within the tab but resets on a fresh open.
 const SECTOR_BOUNDARY_LAYER = 'sector boundary';
 let showSectorBoundary = false;
-try { showSectorBoundary = localStorage.getItem('cadViewerShowSectorBoundary') === '1'; } catch { /* storage unavailable */ }
+try {
+  localStorage.removeItem('cadViewerShowSectorBoundary');
+  showSectorBoundary = sessionStorage.getItem('cadViewerShowSectorBoundarySession') === '1';
+} catch { /* storage unavailable */ }
 let fontEngine;
 let loadGeneration = 0;
 let drag;
@@ -782,8 +788,23 @@ function transformTextItem(item, matrix, style) {
   };
 }
 
+function blockKeyForBatch(batch) {
+  return batch.blockHandle ? `handle:${batch.blockHandle}` : `name:${batch.blockName}`;
+}
+
+function blockKeyForReference(reference) {
+  if (reference?.blockHandle) return `handle:${reference.blockHandle}`;
+  // An INSERT whose block reference is missing (empty name, no handle) is
+  // unresolved: substituting whatever anonymous definition happens to share
+  // the empty name rendered a giant pink frame across the sheet, because
+  // that definition's coordinates are thousands of units wide and these
+  // inserts carry ordinary symbol scales. Render nothing for them instead.
+  if (!reference?.name) return null;
+  return `name:${reference.name}`;
+}
+
 function ensureBlock(batch) {
-  let block = blocks.get(batch.blockName);
+  let block = blocks.get(blockKeyForBatch(batch));
   if (!block) {
     block = {
       basePoint: batch.basePoint,
@@ -793,7 +814,7 @@ function ensureBlock(batch) {
       references: [],
       materialized: null,
     };
-    blocks.set(batch.blockName, block);
+    blocks.set(blockKeyForBatch(batch), block);
   }
   return block;
 }
@@ -962,8 +983,9 @@ function materializeBlock(name, stack = new Set()) {
   };
   for (const reference of block.references) {
     if (isEntityHidden(reference)) continue;
-    const childBlock = blocks.get(reference.name);
-    const child = materializeBlock(reference.name, stack);
+    const childKey = blockKeyForReference(reference);
+    const childBlock = childKey ? blocks.get(childKey) : null;
+    const child = childKey ? materializeBlock(childKey, stack) : null;
     if (!child || !childBlock) continue;
     for (const matrix of referenceMatrices(reference, childBlock)) {
       if (reference.type === 'DIMENSION') {
@@ -990,8 +1012,9 @@ function materializeBlock(name, stack = new Set()) {
 
 function appendReference(reference, chunkPaths, chunkBounds, chunkTexts) {
   if (isEntityHidden(reference)) return;
-  const sourceBlock = blocks.get(reference.name);
-  const block = materializeBlock(reference.name);
+  const sourceKey = blockKeyForReference(reference);
+  const sourceBlock = sourceKey ? blocks.get(sourceKey) : null;
+  const block = sourceKey ? materializeBlock(sourceKey) : null;
   if (!block || !sourceBlock) {
     unresolvedCount += 1;
     return;
@@ -1026,8 +1049,9 @@ function appendReference(reference, chunkPaths, chunkBounds, chunkTexts) {
 }
 
 function transformedReferenceBounds(reference) {
-  const sourceBlock = blocks.get(reference?.name);
-  const block = sourceBlock ? materializeBlock(reference.name) : null;
+  const sourceKey = blockKeyForReference(reference);
+  const sourceBlock = sourceKey ? blocks.get(sourceKey) : null;
+  const block = sourceBlock ? materializeBlock(sourceKey) : null;
   if (!block || !sourceBlock) return null;
 
   const result = emptyBounds();
@@ -1518,7 +1542,7 @@ async function openCadBuffer(name, buffer) {
   setLoading(true);
   openedAt = performance.now();
   setStatus('reading', { name });
-  worker = new Worker('./parser-worker.js?v=20261220-fit-zoom-fix-2', { type: 'module' });
+  worker = new Worker('./parser-worker.js?v=20261220-sector-hidden-default-1', { type: 'module' });
   worker.onmessage = ({ data }) => {
     if (generation !== loadGeneration) return;
     if (data.type === 'phase') setStatus(data.phase === 'decode' ? 'decoding' : 'initializingParser');
@@ -2342,7 +2366,7 @@ if (sectorBoundaryButton) {
   sectorBoundaryButton.setAttribute('aria-pressed', showSectorBoundary ? 'true' : 'false');
   sectorBoundaryButton.classList.toggle('is-active', showSectorBoundary);
   sectorBoundaryButton.addEventListener('click', () => {
-    try { localStorage.setItem('cadViewerShowSectorBoundary', showSectorBoundary ? '0' : '1'); } catch { /* storage unavailable */ }
+    try { sessionStorage.setItem('cadViewerShowSectorBoundarySession', showSectorBoundary ? '0' : '1'); } catch { /* storage unavailable */ }
     window.location.reload();
   });
 }

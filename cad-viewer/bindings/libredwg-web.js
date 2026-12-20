@@ -1905,6 +1905,7 @@ class LibreEntityConverter {
       type: "INSERT",
       ...commonAttrs,
       name,
+      blockHandle: block_header_ref ? libredwg.dwg_ref_get_id(block_header_ref) ?? "" : "",
       insertionPoint,
       xScale: scale ? scale.x : 1,
       yScale: scale ? scale.y : 1,
