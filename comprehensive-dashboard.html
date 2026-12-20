@@ -137,6 +137,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
   <div class="seg" id="baseSeg">
     <button data-base="cad" class="on">📐 كاد GEO</button>
     <button data-base="sat">🛰️ أقمار</button>
+    <button data-base="s2" title="Sentinel-2 بتاريخ 2026-12-10 بدقة 10م لحفر الباطن والقيصومة">🛰️ حديثة 2026</button>
     <button data-base="streets">🗺️ شوارع</button>
     <button data-base="dark">🌙 داكن</button>
   </div>
@@ -162,7 +163,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261221-dashboard-19';
+const V='20261221-dashboard-20';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
@@ -176,12 +177,23 @@ const BASES={
  dark:[['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}','Esri Dark Gray'],
        ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}','Esri Reference']]
 };
-const BASE_LAYERS={cad:[],sat:['base-sat','base-sat-ref'],streets:['base-streets'],dark:['base-dark','base-dark-ref']};
+const BASE_LAYERS={cad:[],sat:['base-sat','base-sat-ref'],s2:['base-s2','base-s2-ref'],streets:['base-streets'],dark:['base-dark','base-dark-ref']};
 const CAD_LAYERS=['cad-parcel','cad-outline','cad-road','cad-building','cad-green','cad-sectors'];
 function styleFor(mode){
  return{version:8,glyphs:'dashglyph://{fontstack}/{range}.pbf',sources:{},
   layers:[{id:'bg',type:'background',paint:{'background-color':'#050607'}}]};}
-function ensureBase(mode){if(mode==='cad'||!BASES[mode])return;
+let s2Loading=false;
+function ensureBase(mode){if(mode==='cad')return;
+ if(mode==='s2'){
+  if(!map.getSource('base-s2-ref'))map.addSource('base-s2-ref',{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Esri Reference'});
+  if(!map.getLayer('base-s2-ref'))map.addLayer({id:'base-s2-ref',type:'raster',source:'base-s2-ref',layout:{visibility:baseMode==='s2'?'visible':'none'},paint:{'raster-fade-duration':0,'raster-opacity':1}},map.getLayer('cad-parcel')?'cad-parcel':undefined);
+  if(!map.getSource('base-s2')&&!s2Loading){s2Loading=true;
+   getJSON('data/dashboard-s2-20261210.json?v='+V).then(d=>{
+    if(!map.getSource('base-s2'))map.addSource('base-s2',{type:'image',url:'data:image/jpeg;base64,'+d.img,coordinates:[[d.bbox[0],d.bbox[3]],[d.bbox[2],d.bbox[3]],[d.bbox[2],d.bbox[1]],[d.bbox[0],d.bbox[1]]],attribution:d.attribution});
+    if(!map.getLayer('base-s2'))map.addLayer({id:'base-s2',type:'raster',source:'base-s2',layout:{visibility:baseMode==='s2'?'visible':'none'},paint:{'raster-fade-duration':0,'raster-opacity':1}},map.getLayer('base-s2-ref')?'base-s2-ref':(map.getLayer('cad-parcel')?'cad-parcel':undefined));
+   }).catch(e=>{s2Loading=false;console.error(e);});}
+  return;}
+ if(!BASES[mode])return;
  BASES[mode].forEach((b,i)=>{const id=BASE_LAYERS[mode][i];
   if(!map.getSource(id))map.addSource(id,{type:'raster',tiles:[b[0]],tileSize:256,attribution:b[1]});
   if(!map.getLayer(id))map.addLayer({id,type:'raster',source:id,paint:{'raster-fade-duration':0,'raster-opacity':1}},
@@ -190,7 +202,7 @@ function setBase(mode){baseMode=mode;ensureBase(mode);
  for(const m of Object.keys(BASE_LAYERS))for(const id of BASE_LAYERS[m])
   if(map.getLayer(id))map.setLayoutProperty(id,'visibility',m===mode?'visible':'none');
  document.documentElement.dataset.theme='dark';
- if(map.getLayer('bg'))map.setPaintProperty('bg','background-color',mode==='streets'?'#e9e5db':mode==='sat'?'#0a0f14':mode==='dark'?'#111111':'#050607');
+ if(map.getLayer('bg'))map.setPaintProperty('bg','background-color',mode==='streets'?'#e9e5db':mode==='s2'?'#d8c690':mode==='sat'?'#0a0f14':mode==='dark'?'#111111':'#050607');
  for(const id of CAD_LAYERS)if(map.getLayer(id))map.setLayoutProperty(id,'visibility',(id==='cad-outline'||id==='cad-sectors'||mode==='cad')?'visible':'none');
  localStorage.setItem('dash-base12',mode);
  $('baseSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.base===mode));}
@@ -504,7 +516,7 @@ function buildUI(){
     <div class="li"><span class="sw dash"></span> كابل أرضي متقطع</div>`;
  $('stats').innerHTML=EQ.stats.map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('')
   +(TOOL?`<div class="stat"><b>${fmt(TOOL.uniquePoints)}</b><span>معدة من أداة المعدات على الخريطة</span></div>`:'');
- $('sourceNote').textContent=EQ.sourceNote+(TOOL?` أُضيفت معدات أداة «مواقع المعدات» كلها: ${fmt(TOOL.totalRows)} سجلًا صارت ${fmt(TOOL.uniquePoints)} نقطة فريدة بعد حذف التكرار الحرفي، منها ABS ${fmt(TOOL.counts.ABS)} وRMU ${fmt(TOOL.counts.RMU)} وEOS ${fmt(TOOL.counts.EOS)} ومرقمة ${fmt(TOOL.counts.NUM+TOOL.counts.ALNUM+TOOL.counts.OTHER)}، و${TOOL.invalid.length} بلا إحداثية صالحة فلا موقع لها. أرقام الأداة بنظام ترقيم مختلف عن رسمتي geo وFINAL فلم تُوحّد مع معدات اللوحة ولا نُسبت لمغذٍّ بالاستنتاج؛ تظهر رمادية برموز بلوكات ABS وRMU وEOS الحقيقية، والمرقمة بنقاط صغيرة لأن نوعها غير مصرّح في الأداة.`:'')+' الخريطة الافتراضية رسمة GEO نفسها: حدود القطع والقطاعات والطرق من طبقاتها الهندسية على خلفية داكنة. الأقمار خيار ثانوي من Esri وصورتها عند حفر الباطن من 2020-06-08 بدقة 0.5م، ولا يوجد مصدر أحدث مجاني بلا مفتاح مرخّص لاستخدام عمل رسمي؛ البديل الأحدث Sentinel-2 2025 دقته 10م وترخيصه غير تجاري.';
+ $('sourceNote').textContent=EQ.sourceNote+(TOOL?` أُضيفت معدات أداة «مواقع المعدات» كلها: ${fmt(TOOL.totalRows)} سجلًا صارت ${fmt(TOOL.uniquePoints)} نقطة فريدة بعد حذف التكرار الحرفي، منها ABS ${fmt(TOOL.counts.ABS)} وRMU ${fmt(TOOL.counts.RMU)} وEOS ${fmt(TOOL.counts.EOS)} ومرقمة ${fmt(TOOL.counts.NUM+TOOL.counts.ALNUM+TOOL.counts.OTHER)}، و${TOOL.invalid.length} بلا إحداثية صالحة فلا موقع لها. أرقام الأداة بنظام ترقيم مختلف عن رسمتي geo وFINAL فلم تُوحّد مع معدات اللوحة ولا نُسبت لمغذٍّ بالاستنتاج؛ تظهر رمادية برموز بلوكات ABS وRMU وEOS الحقيقية، والمرقمة بنقاط صغيرة لأن نوعها غير مصرّح في الأداة.`:'')+' الخريطة الافتراضية رسمة GEO نفسها: حدود القطع والقطاعات والطرق من طبقاتها الهندسية على خلفية داكنة. الأقمار خيار ثانوي من Esri وصورتها عند حفر الباطن من 2020-06-08 بدقة 0.5م، ولا يوجد مصدر أحدث مجاني بلا مفتاح مرخّص لاستخدام عمل رسمي؛ وخيار «حديثة 2026» صورة Sentinel-2 بتاريخ 2026-12-10 بدقة 10م بنيناها من بيانات Copernicus المفتوحة لحفر الباطن والقيصومة فقط، أحدث لكنها أقل دقة من أقمار Esri فتظهر الأحياء والطرق والمباني الكبيرة لا تفاصيل المبنى الواحد. Contains modified Copernicus Sentinel data 2026.';
  $('panelToggle').onclick=()=>$('side').classList.toggle('open');
  setBase(localStorage.getItem('dash-base12')||'cad');
  buildSearch();
