@@ -164,7 +164,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261221-dashboard-24';
+const V='20261221-dashboard-25';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
@@ -191,18 +191,21 @@ function ensureBase(mode){if(mode==='cad')return;
    layout:{visibility:baseMode==='s2'?'visible':'none'},paint:{'raster-fade-duration':0,'raster-opacity':1}},
    map.getLayer('cad-parcel')?'cad-parcel':undefined);
   if(!map.getSource('base-s2')&&!s2Loading){s2Loading=true;
-   // صورة صريحة الإحداثيات عبر Blob URL: لا data URI ضخم داخل MapLibre
-   getJSON('data/dashboard-s2-20261210-v24.json?v='+V).then(d=>{
-    const bin=atob(d.img),u=new Uint8Array(bin.length);
-    for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
-    const url=URL.createObjectURL(new Blob([u],{type:'image/jpeg'}));
-    if(!map.getSource('base-s2'))map.addSource('base-s2',{type:'image',url,
-     coordinates:[[d.bbox[0],d.bbox[3]],[d.bbox[2],d.bbox[3]],[d.bbox[2],d.bbox[1]],[d.bbox[0],d.bbox[1]]],
-     attribution:d.attribution});
-    if(!map.getLayer('base-s2'))map.addLayer({id:'base-s2',type:'raster',source:'base-s2',
-     layout:{visibility:baseMode==='s2'?'visible':'none'},paint:{'raster-fade-duration':0,'raster-opacity':1}},
-     map.getLayer('base-s2-ref')?'base-s2-ref':(map.getLayer('cad-parcel')?'cad-parcel':undefined));
-   }).catch(e=>{s2Loading=false;console.error(e);setTimeout(()=>{if(baseMode==='s2')ensureBase('s2');},4000);});}
+   // مصدر كانفس: عامل MapLibre يفشل في فك الصورة الكبيرة (InvalidStateError)، فنفكها في الخيط الرئيسي
+   getJSON('data/dashboard-s2-20261210-v24.json?v='+V).then(d=>new Promise((res,rej)=>{
+    const img=new Image();
+    img.onload=()=>{try{
+     const cv=document.createElement('canvas');cv.width=img.naturalWidth;cv.height=img.naturalHeight;
+     cv.getContext('2d').drawImage(img,0,0);
+     if(!map.getSource('base-s2'))map.addSource('base-s2',{type:'canvas',canvas:cv,animate:false,
+      coordinates:[[d.bbox[0],d.bbox[3]],[d.bbox[2],d.bbox[3]],[d.bbox[2],d.bbox[1]],[d.bbox[0],d.bbox[1]]]});
+     if(!map.getLayer('base-s2'))map.addLayer({id:'base-s2',type:'raster',source:'base-s2',
+      layout:{visibility:baseMode==='s2'?'visible':'none'},paint:{'raster-fade-duration':0,'raster-opacity':1}},
+      map.getLayer('base-s2-ref')?'base-s2-ref':(map.getLayer('cad-parcel')?'cad-parcel':undefined));
+     res();}catch(e){rej(e);}};
+    img.onerror=rej;
+    img.src='data:image/jpeg;base64,'+d.img;
+   })).catch(e=>{s2Loading=false;console.error(e);setTimeout(()=>{if(baseMode==='s2')ensureBase('s2');},4000);});}
   return;}
  if(!BASES[mode])return;
  BASES[mode].forEach((b,i)=>{const id=BASE_LAYERS[mode][i];
@@ -320,6 +323,7 @@ async function loadGeoChunks(){
      const pri=(/COMMUNITY|MRMU|RMU#|EOS#|QAI\.BSP|FDR#|^B-|^B |TO CUSTOMER|SC#|^[XY]=/.test(r[2])||/SS_NUMBER|FEEDER_NUMBER|EOS_NUMBER|RMU|CORDINATES|COORDINATES|FEEDER_TEXT/.test(lay))?1:0;
      const anch=(r[8]===3?'top':r[8]===1?'bottom':'')+(r[7]===1?(r[8]===3||r[8]===1?'':'center'):r[7]===2?((r[8]===3||r[8]===1)?'-right':'right'):((r[8]===3||r[8]===1)?'-left':'left'));
      const props={t:r[2],rot:-(r[3]/10),hs,col:r[5],lay,ha:r[7],va:r[8],xy:r[9],pri,anch};
+     geoCanvasTexts.push({lon,lat,t:r[2],rot:props.rot,hs,col:r[5],ha:r[7],va:r[8],xy:r[9],pri});
      const feat={type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},properties:props};
      if(/[\u0600-\u06ff]/.test(r[2])){props.img=geoArImage(r[2],r[5]);geoArFeats.push(feat);}
      else geoTextFeats.push(feat);}
