@@ -164,7 +164,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261221-dashboard-36';
+const V='20261221-dashboard-37';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
@@ -486,7 +486,7 @@ function applyGeoVisibility(){
  // تخفيف المسميات فوق صورة الأقمار الحديثة عند البعد الواسع
  const thin=(baseMode==='s2'||baseMode==='sat')&&z<15.5;
  const lb=$('ly-labels'),labelsOn=!lb||lb.checked;
- for(const id of ['eq-labels','tool-labels'])
+ for(const id of ['eq-labels','eq-labels-close','tool-labels','tool-labels-close'])
   if(map.getLayer(id)&&!curFeeder)map.setLayoutProperty(id,'visibility',labelsOn&&!thin?'visible':'none');
  const satWide=(baseMode==='s2'||baseMode==='sat')&&z<14;
  for(const id of ['clusters','cluster-count','tool-clusters','tool-cluster-count'])
@@ -549,8 +549,12 @@ function addDataLayers(){
     'text-offset':[.75,-.35],'text-anchor':'left','text-justify':'left',
     'text-font':['Open Sans Semibold'],'text-allow-overlap':false,'text-optional':true,'text-padding':2};
  const labelPaint={'text-color':'#f0e6cc','text-halo-color':'rgba(0,0,0,.9)','text-halo-width':1.2};
+ // أرقام المعدات ظاهرة عند الزوم القريب أيضًا: كانت تتوقف عند 15.5 فتختفي بجانب الرموز
+ const labelLayoutClose={...labelLayout,'text-allow-overlap':true,'text-ignore-placement':true,'text-optional':false};
  add({id:'eq-labels',type:'symbol',source:'eq',minzoom:11,maxzoom:15.5,filter:['all',['!',['has','point_count']],['!=',['get','n'],'']],
    layout:labelLayout,paint:labelPaint});
+ add({id:'eq-labels-close',type:'symbol',source:'eq',minzoom:15.5,filter:['all',['!',['has','point_count']],['!=',['get','n'],'']],
+   layout:labelLayoutClose,paint:labelPaint});
  add({id:'eqf-icons',type:'symbol',source:'eqf',
    layout:{'icon-image':['concat','ic-',['to-string',['get','ic']]],
     'icon-size':['interpolate',['linear'],['zoom'],11,.3,13,.4,15,.5,16,.56,18,.7,20,.85],'icon-rotate':['get','rot'],'icon-rotation-alignment':'map',
@@ -574,6 +578,8 @@ function addDataLayers(){
     'circle-color':'#9aa3ab','circle-stroke-color':'rgba(0,0,0,.85)','circle-stroke-width':1}});
  add({id:'tool-labels',type:'symbol',source:'tool',minzoom:11,maxzoom:15.5,filter:['!',['has','point_count']],
    layout:{...labelLayout,'text-field':['get','lab']},paint:{...labelPaint,'text-color':'#cfd8dc'}});
+ add({id:'tool-labels-close',type:'symbol',source:'tool',minzoom:15.5,filter:['!',['has','point_count']],
+   layout:{...labelLayoutClose,'text-field':['get','lab']},paint:{...labelPaint,'text-color':'#cfd8dc'}});
  add({id:'toolf-icons',type:'symbol',source:'toolf',filter:['>=',['get','ic'],0],
    layout:{'icon-image':['concat','ic-',['to-string',['get','ic']]],
     'icon-size':['interpolate',['linear'],['zoom'],11,.5,16,.85,19,1.1],
@@ -585,6 +591,8 @@ function addDataLayers(){
    layout:{...labelLayout,'text-field':['get','lab']},paint:labelPaint});
  if(map.getLayer('cad-outline')&&map.getLayer('paths-oh'))map.moveLayer('cad-outline','paths-oh');
  if(map.getLayer('eq-labels'))map.moveLayer('eq-labels');
+ if(map.getLayer('eq-labels-close'))map.moveLayer('eq-labels-close');
+ if(map.getLayer('tool-labels-close'))map.moveLayer('tool-labels-close');
  if(map.getLayer('cad-sectors'))map.moveLayer('cad-sectors');
  applyLayerToggles();
 }
@@ -621,6 +629,7 @@ function applyLayerToggles(){
   const kinds=[...document.querySelectorAll('#layers input[data-k]:checked')].map(x=>x.dataset.k);
   if(map.getLayer('eq-icons'))map.setFilter('eq-icons',['all',['!',['has','point_count']],['in',['get','k'],['literal',kinds]]]);
   if(map.getLayer('eq-labels'))map.setFilter('eq-labels',['all',['!',['has','point_count']],['!=',['get','n'],''],['in',['get','k'],['literal',kinds]]]);
+  if(map.getLayer('eq-labels-close'))map.setFilter('eq-labels-close',['all',['!',['has','point_count']],['!=',['get','n'],''],['in',['get','k'],['literal',kinds]]]);
   if(map.getLayer('eqf-icons'))map.setFilter('eqf-icons',['in',['get','k'],['literal',kinds]]);
   if(map.getLayer('eqf-labels'))map.setFilter('eqf-labels',['all',['!=',['get','n'],''],['in',['get','k'],['literal',kinds]]]);});
  const vis=(id,on)=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility',on?'visible':'none');};
@@ -633,17 +642,18 @@ function applyLayerToggles(){
   vis('paths-other',ug.checked&&showRest);op('paths-ug',dim?.16:.9);op('paths-other',dim?.1:.55);}
  const showEq=!curFeeder, showEqf=!!curFeeder||focusEq;
  const noClust=(baseMode==='s2'||baseMode==='sat');vis('clusters',showEq&&!noClust);vis('cluster-count',showEq&&!noClust);vis('eq-icons',showEq);
- vis('eq-labels',showEq&&(!lb||lb.checked));
+ vis('eq-labels',showEq&&(!lb||lb.checked));vis('eq-labels-close',showEq&&(!lb||lb.checked));
  vis('eqf-icons',showEqf);vis('eqf-labels',showEqf&&(!lb||lb.checked));
  const toolTypes=[...document.querySelectorAll('#layers input[data-tool]:checked')].flatMap(x=>x.dataset.tool.split(','));
  const toolFilter=['all',['!',['has','point_count']],['in',['get','t'],['literal',toolTypes]]];
  if(map.getLayer('tool-icons'))map.setFilter('tool-icons',['all',toolFilter,['>=',['get','ic'],0]]);
  if(map.getLayer('tool-points'))map.setFilter('tool-points',['all',toolFilter,['<',['get','ic'],0]]);
  if(map.getLayer('tool-labels'))map.setFilter('tool-labels',toolFilter);
+ if(map.getLayer('tool-labels-close'))map.setFilter('tool-labels-close',toolFilter);
  const showTool=!curFeeder||(rest&&rest.checked);
  vis('tool-clusters',showTool&&!noClust);vis('tool-cluster-count',showTool&&!noClust);
  vis('tool-icons',showTool);vis('tool-points',showTool);
- vis('tool-labels',showTool&&(!lb||lb.checked));
+ vis('tool-labels',showTool&&(!lb||lb.checked));vis('tool-labels-close',showTool&&(!lb||lb.checked));
  const selectedToolRow=(TOOL&&selectedTool>=0)?TOOL.rows[selectedTool]:null;
  const showSelectedTool=!!selectedToolRow&&toolTypes.includes(selectedToolRow[2]);
  vis('toolf-icons',showSelectedTool);vis('toolf-points',showSelectedTool);
