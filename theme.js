@@ -23,5 +23,12 @@
     document.body.appendChild(b);
     apply(document.documentElement.getAttribute('data-theme')||'light');
   }
-  if(document.body)addBtn();else document.addEventListener('DOMContentLoaded',addBtn);
+  function markCurrent(){
+    var here=location.pathname.split('/').pop()||'index.html';
+    document.querySelectorAll('.portal-nav a,.nav a').forEach(function(a){
+      var target=(a.getAttribute('href')||'').split('?')[0].split('/').pop();
+      if(target===here){a.classList.add('current');a.setAttribute('aria-current','page');}
+    });
+  }
+  if(document.body){addBtn();markCurrent();}else document.addEventListener('DOMContentLoaded',function(){addBtn();markCurrent();});
 })();
