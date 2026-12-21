@@ -164,7 +164,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261221-dashboard-25';
+const V='20261221-dashboard-26';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
@@ -192,7 +192,7 @@ function ensureBase(mode){if(mode==='cad')return;
    map.getLayer('cad-parcel')?'cad-parcel':undefined);
   if(!map.getSource('base-s2')&&!s2Loading){s2Loading=true;
    // مصدر كانفس: عامل MapLibre يفشل في فك الصورة الكبيرة (InvalidStateError)، فنفكها في الخيط الرئيسي
-   getJSON('data/dashboard-s2-20261210-v24.json?v='+V).then(d=>new Promise((res,rej)=>{
+   getJSON('data/dashboard-s2-20261210-v26.json?v='+V).then(d=>new Promise((res,rej)=>{
     const img=new Image();
     img.onload=()=>{try{
      const cv=document.createElement('canvas');cv.width=img.naturalWidth;cv.height=img.naturalHeight;
@@ -712,7 +712,7 @@ function buildUI(){
   +(TOOL?`<div class="stat"><b>${fmt(TOOL.uniquePoints)}</b><span>معدة من أداة المعدات على الخريطة</span></div>`:'')
   +`<div class="stat"><b>56,759</b><span>نص GEO أصلي بموضعه ودورانه</span></div><div class="stat"><b>868,962</b><span>مقطع هندسة GEO كاملة</span></div>`;
  $('sourceNote').textContent=EQ.sourceNote+(TOOL?` أُضيفت معدات أداة «مواقع المعدات» كلها: ${fmt(TOOL.totalRows)} سجلًا صارت ${fmt(TOOL.uniquePoints)} نقطة فريدة بعد حذف التكرار الحرفي، منها ABS ${fmt(TOOL.counts.ABS)} وRMU ${fmt(TOOL.counts.RMU)} وEOS ${fmt(TOOL.counts.EOS)} ومرقمة ${fmt(TOOL.counts.NUM+TOOL.counts.ALNUM+TOOL.counts.OTHER)}، و${TOOL.invalid.length} بلا إحداثية صالحة فلا موقع لها. أرقام الأداة بنظام ترقيم مختلف عن رسمتي geo وFINAL فلم تُوحّد مع معدات اللوحة ولا نُسبت لمغذٍّ بالاستنتاج؛ تظهر رمادية برموز بلوكات ABS وRMU وEOS الحقيقية، والمرقمة بنقاط صغيرة لأن نوعها غير مصرّح في الأداة.`:'')+' الخريطة الافتراضية رسمة GEO نفسها: حدود القطع والقطاعات والطرق من طبقاتها الهندسية على خلفية داكنة. الأقمار خيار ثانوي من Esri وصورتها عند حفر الباطن من 2020-06-08 بدقة 0.5م، ولا يوجد مصدر أحدث مجاني بلا مفتاح مرخّص لاستخدام عمل رسمي؛ وخيار «حديثة 2026» صورة Sentinel-2 بتاريخ 2026-12-10 بدقة 10م بنيناها من بيانات Copernicus المفتوحة لحفر الباطن والقيصومة فقط، أحدث لكنها أقل دقة من أقمار Esri فتظهر الأحياء والطرق والمباني الكبيرة لا تفاصيل المبنى الواحد. Contains modified Copernicus Sentinel data 2026.';
- $('sourceNote').textContent+=' بيانات رسمة GEO كاملة الآن: كل الهندسة (868,962 مقطعًا بعد حذف التكرار الحرفي) وكل النصوص الأصلية (56,759 نصًا بعد حذف التكرار، منها نصوص داخل البلوكات وتفاصيل المحطات وإحداثيات X/Y) بألوانها وأنماط خطوطها ودورانها وارتفاعاتها، تُحمَّل خلايا بحسب منطقة العرض وتظهر بتكبير الخريطة، وقابلة للبحث. طبقتا LEVEL_25 وLEVEL_60 مطفأتان في الرسمة نفسها فلم تُعرضا، و311 إدراج بلوك بلا تعريف في الملف لا هندسة له.';
+ $('sourceNote').textContent+=' بيانات رسمة GEO كاملة الآن: كل الهندسة (868,962 مقطعًا بعد حذف التكرار الحرفي) وكل النصوص الأصلية (56,759 نصًا بعد حذف التكرار، منها نصوص داخل البلوكات وتفاصيل المحطات وإحداثيات X/Y) بألوانها وأنماط خطوطها ودورانها وارتفاعاتها، تُحمَّل خلايا بحسب منطقة العرض وتظهر بتكبير الخريطة، وقابلة للبحث. طبقتا LEVEL_25 وLEVEL_60 مطفأتان في الرسمة نفسها فلم تُعرضا، و311 إدراج بلوك بلا تعريف في الملف لا هندسة له. صورة «حديثة 2026» أُعيد إسقاط صفوفها إلى Web Mercator حتى لا تنزاح شمالًا حتى 39م في وسط الإطار عند عرضها على خريطة MapLibre؛ لم تُزح إحداثيات الكاد أو المعدات، فهي UTM منطقة 38 على WGS84 وتطابق معدات أداة مواقع المعدات.';
  $('panelToggle').onclick=()=>$('side').classList.toggle('open');
  setBase(localStorage.getItem('dash-base12')||'cad');
  buildSearch();
