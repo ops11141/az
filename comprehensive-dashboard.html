@@ -164,7 +164,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261221-dashboard-26';
+const V='20261221-dashboard-27';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
@@ -222,6 +222,29 @@ function setBase(mode){baseMode=mode;ensureBase(mode);
  $('baseSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.base===mode));
  applyGeoVisibility();}
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(u+' '+r.status);return r.json();}
+// تصحيح نزوح كاد GEO على الأقمار: قياس نقاط تحكم على Esri World Imagery أثبت أن النزوح موضعي متغير
+// (الكاد غرب/جنوب الأقمار بمقادير تختلف من منطقة لأخرى)، فلا إزاحة ثابتة ولا تحويل Ain el Abd يصلحان.
+// الحقل أدناه استيفاء IDW بين 8 نقاط تحكم مقاسة؛ كل نقطة [lon,lat,تصحيح شرق م,تصحيح شمال م].
+// يطبق على بيانات GEO وحدها (كاد ومعدات ومسارات ونصوص)؛ معدات أداة مواقع المعدات لا تُزح.
+// الإحداثية الأصلية في ملفات البيانات لا تتغير، والتصحيح عند العرض فقط ويُصرَّح به في البطاقات.
+const GEO_CORR=[[45.9921,28.3663,85,35],[45.97,28.375,52,69],[46.032,28.425,42,47],[45.965,28.435,42,17],
+ [45.97,28.455,30,-1],[45.935,28.44,15,9],[46.125,28.315,35,-6],[46.05,28.40,0,8]];
+function geoCorrM(lon,lat){let nx=0,ny=0,den=0;
+ for(const c of GEO_CORR){const dx=(lon-c[0])*98000,dy=(lat-c[1])*110540,d2=dx*dx+dy*dy;
+  if(d2<1)return[c[2],c[3]];
+  const w=1/(d2+160000);nx+=w*c[2];ny+=w*c[3];den+=w;}
+ return[nx/den,ny/den];}
+function corrPt(lon,lat){const m=geoCorrM(lon,lat);
+ return[lon+m[0]/(111320*Math.cos(lat*Math.PI/180)),lat+m[1]/110540];}
+function corrCoords(a){ // مصفوفات إحداثيات متداخلة [lon,lat] أو أعمق
+ if(Array.isArray(a)&&a.length===2&&typeof a[0]==='number'&&typeof a[1]==='number')return corrPt(a[0],a[1]);
+ if(Array.isArray(a))return a.map(corrCoords);
+ return a;}
+function corrPathObj(o){if(!o||o.__corr)return o;
+ for(const k of ['oh','ug','other']){if(!o[k])continue;
+  if(Array.isArray(o[k]))o[k]=corrCoords(o[k]);
+  else for(const lay of Object.keys(o[k]))o[k][lay]=corrCoords(o[k][lay]);}
+ o.__corr=1;return o;}
 function feederColor(id){const i=Math.max(0,EQ.feeders.indexOf(id));const hue=(i*137.508)%360;
  const s=.42,l=.60,a=s*Math.min(l,1-l),f=n=>{const k=(n+hue/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0');};
  return '#'+f(0)+f(8)+f(4);}
@@ -304,7 +327,7 @@ async function loadGeoChunks(){
      const vals=varints(b64bytes(d.g[gkey])),coords=[];
      for(let i=0;i+3<vals.length;i+=4){
       const x1=ox+vals[i]/1e6,y1=oy+vals[i+1]/1e6;
-      coords.push([[x1,y1],[x1+vals[i+2]/1e6,y1+vals[i+3]/1e6]]);}
+      coords.push([corrPt(x1,y1),corrPt(x1+vals[i+2]/1e6,y1+vals[i+3]/1e6)]);}
      if(coords.length)geoLineFeats.push({type:'Feature',geometry:{type:'MultiLineString',coordinates:coords},
       properties:{col,dash:+dash,grp}});}
    }catch(e){geoLoadedL.delete(k);setTimeout(loadGeoChunks,4000);}
@@ -318,12 +341,12 @@ async function loadGeoChunks(){
    geoLoadedT.add(k);
    try{const d=await getJSON('data/geo21/t-'+k+'.json?v='+V);
     for(const r of d.r){
-     const lon=r[0]/1e6,lat=r[1]/1e6,hs=Math.max(r[4]/100,.3);
+     const olon=r[0]/1e6,olat=r[1]/1e6,[lon,lat]=corrPt(olon,olat),hs=Math.max(r[4]/100,.3);
      const lay=GEO_MANIFEST.layers[r[6]]||'';
      const pri=(/COMMUNITY|MRMU|RMU#|EOS#|QAI\.BSP|FDR#|^B-|^B |TO CUSTOMER|SC#|^[XY]=/.test(r[2])||/SS_NUMBER|FEEDER_NUMBER|EOS_NUMBER|RMU|CORDINATES|COORDINATES|FEEDER_TEXT/.test(lay))?1:0;
      const anch=(r[8]===3?'top':r[8]===1?'bottom':'')+(r[7]===1?(r[8]===3||r[8]===1?'':'center'):r[7]===2?((r[8]===3||r[8]===1)?'-right':'right'):((r[8]===3||r[8]===1)?'-left':'left'));
      const props={t:r[2],rot:-(r[3]/10),hs,col:r[5],lay,ha:r[7],va:r[8],xy:r[9],pri,anch};
-     geoCanvasTexts.push({lon,lat,t:r[2],rot:props.rot,hs,col:r[5],ha:r[7],va:r[8],xy:r[9],pri});
+     geoCanvasTexts.push({lon,lat,olon,olat,t:r[2],rot:props.rot,hs,col:r[5],ha:r[7],va:r[8],xy:r[9],pri});
      const feat={type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},properties:props};
      if(/[\u0600-\u06ff]/.test(r[2])){props.img=geoArImage(r[2],r[5]);geoArFeats.push(feat);}
      else geoTextFeats.push(feat);}
@@ -611,7 +634,7 @@ function showAll(){
 async function showFeeder(id){
  const meta=feederMeta(id);if(!meta)return;
  curFeeder=id;focusEq=false;$('feederSel').value=id;
- if(!FPATHS)FPATHS=await getJSON('data/dashboard8-feeder-paths.json?v='+V);
+ if(!FPATHS){FPATHS=await getJSON('data/dashboard8-feeder-paths.json?v='+V);for(const k of Object.keys(FPATHS))corrPathObj(FPATHS[k]);}
  const fp=FPATHS[id]||{oh:[],ug:[],oh_km:0,ug_km:0};
  const feats=[...fp.oh.map(c=>({type:'Feature',geometry:{type:'LineString',coordinates:c},properties:{g:'oh',col:meta.color}})),
               ...fp.ug.map(c=>({type:'Feature',geometry:{type:'LineString',coordinates:c},properties:{g:'ug',col:meta.color}})),
@@ -642,7 +665,7 @@ function openEq(i,fly){
   <div class="row">${cap?`القدرة القريبة: <b>${cap}</b> ك.ف.أ<br>`:''}
   ${meta?`<span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${meta.color};vertical-align:-1px"></span> مربوط على مغذي: <b>${meta.name}</b> (${fid}) من ملف FINAL DISPATCH<br>المحطة: ${meta.stationName}<br>`
         :'المغذي: <b>غير مربوط في ملف FINAL DISPATCH</b><br>'}
-  الإحداثية: ${r[1].toFixed(6)}, ${r[0].toFixed(6)}</div>
+  الإحداثية المصححة على الأقمار: ${r[1].toFixed(6)}, ${r[0].toFixed(6)}<br>إحداثية رسمة GEO الأصلية: ${r[9].toFixed(6)}, ${r[8].toFixed(6)}</div>
   <div class="acts"><a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${r[1]},${r[0]}">📍 الذهاب للموقع</a>
   <button onclick="navigator.clipboard&&navigator.clipboard.writeText('${r[1].toFixed(6)}, ${r[0].toFixed(6)}');this.textContent='تم النسخ ✓'">نسخ الإحداثية</button></div></div>`;
  showPopup([r[0],r[1]],html);
@@ -712,7 +735,7 @@ function buildUI(){
   +(TOOL?`<div class="stat"><b>${fmt(TOOL.uniquePoints)}</b><span>معدة من أداة المعدات على الخريطة</span></div>`:'')
   +`<div class="stat"><b>56,759</b><span>نص GEO أصلي بموضعه ودورانه</span></div><div class="stat"><b>868,962</b><span>مقطع هندسة GEO كاملة</span></div>`;
  $('sourceNote').textContent=EQ.sourceNote+(TOOL?` أُضيفت معدات أداة «مواقع المعدات» كلها: ${fmt(TOOL.totalRows)} سجلًا صارت ${fmt(TOOL.uniquePoints)} نقطة فريدة بعد حذف التكرار الحرفي، منها ABS ${fmt(TOOL.counts.ABS)} وRMU ${fmt(TOOL.counts.RMU)} وEOS ${fmt(TOOL.counts.EOS)} ومرقمة ${fmt(TOOL.counts.NUM+TOOL.counts.ALNUM+TOOL.counts.OTHER)}، و${TOOL.invalid.length} بلا إحداثية صالحة فلا موقع لها. أرقام الأداة بنظام ترقيم مختلف عن رسمتي geo وFINAL فلم تُوحّد مع معدات اللوحة ولا نُسبت لمغذٍّ بالاستنتاج؛ تظهر رمادية برموز بلوكات ABS وRMU وEOS الحقيقية، والمرقمة بنقاط صغيرة لأن نوعها غير مصرّح في الأداة.`:'')+' الخريطة الافتراضية رسمة GEO نفسها: حدود القطع والقطاعات والطرق من طبقاتها الهندسية على خلفية داكنة. الأقمار خيار ثانوي من Esri وصورتها عند حفر الباطن من 2020-06-08 بدقة 0.5م، ولا يوجد مصدر أحدث مجاني بلا مفتاح مرخّص لاستخدام عمل رسمي؛ وخيار «حديثة 2026» صورة Sentinel-2 بتاريخ 2026-12-10 بدقة 10م بنيناها من بيانات Copernicus المفتوحة لحفر الباطن والقيصومة فقط، أحدث لكنها أقل دقة من أقمار Esri فتظهر الأحياء والطرق والمباني الكبيرة لا تفاصيل المبنى الواحد. Contains modified Copernicus Sentinel data 2026.';
- $('sourceNote').textContent+=' بيانات رسمة GEO كاملة الآن: كل الهندسة (868,962 مقطعًا بعد حذف التكرار الحرفي) وكل النصوص الأصلية (56,759 نصًا بعد حذف التكرار، منها نصوص داخل البلوكات وتفاصيل المحطات وإحداثيات X/Y) بألوانها وأنماط خطوطها ودورانها وارتفاعاتها، تُحمَّل خلايا بحسب منطقة العرض وتظهر بتكبير الخريطة، وقابلة للبحث. طبقتا LEVEL_25 وLEVEL_60 مطفأتان في الرسمة نفسها فلم تُعرضا، و311 إدراج بلوك بلا تعريف في الملف لا هندسة له. صورة «حديثة 2026» أُعيد إسقاط صفوفها إلى Web Mercator حتى لا تنزاح شمالًا حتى 39م في وسط الإطار عند عرضها على خريطة MapLibre؛ لم تُزح إحداثيات الكاد أو المعدات، فهي UTM منطقة 38 على WGS84 وتطابق معدات أداة مواقع المعدات.';
+ $('sourceNote').textContent+=' بيانات رسمة GEO كاملة الآن: كل الهندسة (868,962 مقطعًا بعد حذف التكرار الحرفي) وكل النصوص الأصلية (56,759 نصًا بعد حذف التكرار، منها نصوص داخل البلوكات وتفاصيل المحطات وإحداثيات X/Y) بألوانها وأنماط خطوطها ودورانها وارتفاعاتها، تُحمَّل خلايا بحسب منطقة العرض وتظهر بتكبير الخريطة، وقابلة للبحث. طبقتا LEVEL_25 وLEVEL_60 مطفأتان في الرسمة نفسها فلم تُعرضا، و311 إدراج بلوك بلا تعريف في الملف لا هندسة له. صورة «حديثة 2026» أُعيد إسقاط صفوفها إلى Web Mercator حتى لا تنزاح شمالًا حتى 39م في وسط الإطار عند عرضها على خريطة MapLibre؛ نزوح كاد GEO على أقمار Esri قِيس بنقاط تحكم على الأقمار نفسها فثبت أنه موضعي متغير: الكاد غرب الأقمار وجنوبها، والتصحيح اللازم من +15م شرقًا و+9م شمالًا غرب المدينة إلى +85م شرقًا و+35م شمالًا عند تقاطع الدوّارات، وبينهما وسط المدينة +42/+17 وشرقها +42/+47 وشمالها +30/−1 وجنوبها +52/+69 والقيصومة +35/−6؛ فلا إزاحة ثابتة واحدة تصلح، وتحويل Ain el Abd (−66م غربًا) يجعل المطابقة أسوأ في كل نقاط التحكم. لذلك يُعرض كاد GEO ومعداته ومساراته ونصوصه بحقل تصحيح موضعي مستوفى بين نقاط التحكم الثماني، وإحداثيات ملفات البيانات الأصلية لم تتغير وتظهر في بطاقة المعدة بجانب المصححة، ومعدات أداة مواقع المعدات لم تُزح. الباقي بعد التصحيح عند نقاط التحكم ضمن عدم يقين القياس (نحو 5–15م)، وبين النقاط قد يبقى انحراف محلي بحدود عشرات الأمتار في بعض الأحياء، فلا تعتمد على الموضع وحده لتشغيل أو فصل.';
  $('panelToggle').onclick=()=>$('side').classList.toggle('open');
  setBase(localStorage.getItem('dash-base12')||'cad');
  buildSearch();
@@ -738,7 +761,7 @@ function buildSearch(){
  if(TOOL)TOOL.rows.forEach((r,i)=>toolIdx.push({r,i,keys:[normSearch(r[3]),normSearch(TOOL_TYPES[r[2]][0]+' '+r[3]),normSearch(r[2]+' '+r[3])]}));
  let finalIdx=null,geoIdx=null;
  const buildGeo=async()=>{if(geoIdx)return;try{const d=await getJSON('data/geo21-search.json?v='+V);
-   geoIdx=d.r.map(r=>({r,lay:d.layers[r[3]]||'',keys:[normSearch(r[0])]}));}catch(e){geoIdx=[];}};
+   geoIdx=d.r.map(r=>{const c=corrPt(r[1]/1e6,r[2]/1e6);return{r,lay:d.layers[r[3]]||'',lon:c[0],lat:c[1],keys:[normSearch(r[0])]};});}catch(e){geoIdx=[];}};
  const buildFinal=()=>{finalIdx=(FINALONLY&&FINALONLY.items?FINALONLY.items:[]).map(it=>({it,keys:[normSearch(it.n||it.number||''),normSearch((it.f||it.feeder||'')+' '+(it.st||'')+' '+(it.n||it.number||''))]}));};
  if(FINALONLY)buildFinal();
  const score=(keys,qn)=>{let best=99;for(const k of keys){if(!k)continue;
@@ -774,8 +797,8 @@ function buildSearch(){
    groups[3].items.push({t:'x',sc,sort:String(it.n||it.number||''),
     label:`معدة ${it.n||it.number||''} • مغذي ${it.f||it.feeder||'غير مربوط'}${it.st?' • '+it.st:''} • من FINAL فقط، بلا موقع على الخريطة`});}}
   for(const x of (geoIdx||[])){const sc=score(x.keys,qn);if(sc<99){
-   groups[4].items.push({t:'geo',r:x.r,lay:x.lay,sc,sort:x.r[0],
-    label:`📐 ${x.r[0]} • طبقة ${x.lay} • ${(x.r[2]/1e6).toFixed(6)}, ${(x.r[1]/1e6).toFixed(6)}`});}}
+   groups[4].items.push({t:'geo',r:x.r,lay:x.lay,lon:x.lon,lat:x.lat,sc,sort:x.r[0],
+    label:`📐 ${x.r[0]} • طبقة ${x.lay} • ${x.lat.toFixed(6)}, ${x.lon.toFixed(6)}`});}}
   for(const g of groups)g.items.sort((a,b)=>a.sc-b.sc||String(a.sort).localeCompare(String(b.sort),'ar',{numeric:true}));
   const total=groups.reduce((a,g)=>a+g.items.length,0);
   const flat=[];for(const g of groups)for(const it of g.items)flat.push(it);
@@ -797,9 +820,9 @@ function buildSearch(){
     else if(o.t==='station'){$('stationSel').value=o.name;$('stationSel').dispatchEvent(new Event('change'));}
     else if(o.t==='e')openEq(o.i,true);
     else if(o.t==='tool')openTool(o.i,true);
-    else if(o.t==='geo'){const lon=o.r[1]/1e6,lat=o.r[2]/1e6;
+    else if(o.t==='geo'){const lon=o.lon,lat=o.lat,olon=o.r[1]/1e6,olat=o.r[2]/1e6;
      map.flyTo({center:[lon,lat],zoom:17.5});
-     showPopup([lon,lat],`<div class="pop"><h3>📐 ${esc(o.r[0])}</h3><div class="row">نص أصلي من رسمة GEO<br>الطبقة: <b>${esc(o.lay)}</b><br>الإحداثية: ${lat.toFixed(6)}, ${lon.toFixed(6)}</div><div class="acts"><a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}">📍 الذهاب للموقع</a></div></div>`);
+     showPopup([lon,lat],`<div class="pop"><h3>📐 ${esc(o.r[0])}</h3><div class="row">نص أصلي من رسمة GEO<br>الطبقة: <b>${esc(o.lay)}</b><br>الإحداثية المصححة على الأقمار: ${lat.toFixed(6)}, ${lon.toFixed(6)}<br>إحداثية رسمة GEO الأصلية: ${olat.toFixed(6)}, ${olon.toFixed(6)}</div><div class="acts"><a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}">📍 الذهاب للموقع</a></div></div>`);
      setStatus(`نص GEO الأصلي: <b>${esc(o.r[0])}</b> على طبقة ${esc(o.lay)}.`);}
     else if(o.t==='x')setStatus(esc(o.label)+'. لا إحداثية لها في رسمة geo فلا موقع يعرض على الخريطة.');});
    const more=box.querySelector('button[data-more]');
@@ -817,6 +840,7 @@ async function init(){
   getJSON('data/dashboard12-rotation.json?v='+V).catch(()=>null),
   getJSON('data/dashboard14-tool-equipment.json?v='+V).catch(()=>null),
   getJSON('data/dashboard-final-only.json?v='+V).catch(()=>null)]);
+ for(const r of EQ.rows){r[8]=r[0];r[9]=r[1];const c=corrPt(r[0],r[1]);r[0]=c[0];r[1]=c[1];}
  applyPalette();
  map=new maplibregl.Map({container:'map',style:styleFor('cad'),center:[45.96,28.43],zoom:12,
   attributionControl:{compact:true}});
@@ -836,11 +860,11 @@ async function init(){
  map.on('idle',()=>{if(GEO_MANIFEST&&map.getZoom()>=13){const ks=geoChunkKeys(map.getBounds(),1);if(ks.some(k=>(GEO_MANIFEST.lines[k]&&!geoLoadedL.has(k))||(map.getZoom()>=14&&GEO_MANIFEST.texts[k]&&!geoLoadedT.has(k))))loadGeoChunks();}});
  $('loading').remove();
  const iconsReady=Promise.resolve(); // الرموز تُسجل عند الطلب عبر styleimagemissing
- getJSON('data/dashboard12-cad.json?v='+V).then(d=>{CAD=d;
+ getJSON('data/dashboard12-cad.json?v='+V).then(d=>{for(const g of Object.keys(d.groups||{}))d.groups[g]=corrCoords(d.groups[g]);if(d.sectors)d.sectors=d.sectors.map(s=>{const c=corrPt(s[0],s[1]);return[c[0],c[1],s[2]];});CAD=d;
   if(map.getSource('cad'))map.getSource('cad').setData(cadFeatures());
   if(map.getSource('sectors'))map.getSource('sectors').setData(sectorFeatures());}).catch(()=>{});
  getJSON('data/dashboard12-paths.json?v='+V).catch(()=>getJSON('data/dashboard8-paths.json?v='+V))
-  .then(d=>{PATHS=d;if(map.getSource('paths'))map.getSource('paths').setData(pathFeatures());}).catch(()=>{});
+  .then(d=>{PATHS=corrPathObj(d);if(map.getSource('paths'))map.getSource('paths').setData(pathFeatures());}).catch(()=>{});
  const qp=new URLSearchParams(location.search);
  if(qp.get('base'))setBase(qp.get('base'));
  if(qp.get('c')&&qp.get('z')){const [clon,clat]=qp.get('c').split(',').map(Number);
