@@ -130,7 +130,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 #results .more{text-align:center;color:#7fc7a5;font-weight:700}
 .maplibregl-ctrl-group{background:#10161c!important}.maplibregl-ctrl-group button{filter:invert(.85)}
 </style>
-<link rel="stylesheet" href="theme.css?v=20261221-inner-7"></head>
+<link rel="stylesheet" href="theme.css?v=20261221-inner-8"></head>
 <body>
 <div id="app">
 <header>
@@ -138,7 +138,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
   <div><h1>اللوحة الشاملة</h1><div class="sub">شبكة حفر الباطن والقيصومة والذيبية والصداوي — رسمة GEO كما هي</div></div>
   <div class="spacer"></div>
   <button class="hbtn" id="panelToggle" aria-expanded="false" aria-controls="side">☰ اللوحة</button>
-  <a class="hbtn" href="index.html?v=20261221-inner-7">الرئيسية</a>
+  <a class="hbtn" href="index.html?v=20261221-inner-8">الرئيسية</a>
 </header>
 <div id="toolbar">
   <div class="searchwrap">
@@ -696,7 +696,38 @@ function showAll(){
  setStatus(`تعرض الخريطة الشبكة كاملة: <b>${fmt(EQ.rows.length)}</b> معدة برموزها الحقيقية، منها <b>${fmt(EQ.linked)}</b> مربوطة بمغذٍّ رسمي ملوّنة بلونه. ومعها <b>${TOOL?fmt(TOOL.uniquePoints):0}</b> معدة من أداة «مواقع المعدات» بأرقامها وإحداثياتها. الرموز والمسميات ظاهرة من زوم قليل، واضغط أي معدة لبياناتها وزر الذهاب لموقعها.`);
  map.flyTo({center:[45.96,28.43],zoom:12});
 }
+async function showManualFeeder(st,f){
+ curFeeder=f.id;focusEq=false;$('stationSel').value=st.name;$('feederSel').value=f.id;
+ const col=feederColor(f.id);
+ if(!FPATHS){try{FPATHS=await getJSON('data/dashboard8-feeder-paths.json?v='+V);for(const k of Object.keys(FPATHS))corrPathObj(FPATHS[k]);}catch(e){FPATHS={};}}
+ const fp=f.on.length?(FPATHS[f.id]||null):null;
+ const feats=fp?[...(fp.oh||[]).map(c=>({type:'Feature',geometry:{type:'LineString',coordinates:c},properties:{g:'oh',col}})),
+              ...(fp.ug||[]).map(c=>({type:'Feature',geometry:{type:'LineString',coordinates:c},properties:{g:'ug',col}})),
+              ...((fp.other)||[]).map(c=>({type:'Feature',geometry:{type:'LineString',coordinates:c},properties:{g:'other',col}}))]:[];
+ map.getSource('fpath').setData({type:'FeatureCollection',features:feats});
+ const onSet=new Set(f.on.map(String)),rows=[];
+ EQ.rows.forEach((r,i)=>{if(r[3]&&onSet.has(String(r[3])))rows.push(i);});
+ const eq={type:'FeatureCollection',features:rows.map(i=>{const r=EQ.rows[i];
+  return{type:'Feature',id:i,geometry:{type:'Point',coordinates:[r[0],r[1]]},
+   properties:{i,k:EQ.kinds[r[2]],n:r[3],c:r[4],ic:r[5],f:f.id,col,rot:(ROT&&ROT[i]!=null)?-ROT[i]:0,
+    lab:String(r[3])+(r[4]?'\n'+String(r[4]).replace('/',''):'')}};})};
+ map.getSource('eqf').setData(eq);
+ const pts=eq.features.map(x=>x.geometry.coordinates);
+ const all=pts.concat(feats.flatMap(x=>x.geometry.coordinates));
+ if(all.length){const b=all.reduce((b,c)=>b.extend(c),new maplibregl.LngLatBounds(all[0],all[0]));
+  map.fitBounds(b,{padding:56,maxZoom:16});}
+ applyLayerToggles();
+ setStatus(`<span class="dot" style="background:${col}"></span><span class="nowrap"><b>${f.name}</b></span> من <span class="nowrap"><b>${st.name}</b></span> — جمع يدوي من مستطيله في الرسمة.<br>
+  معداته في الرسمة <b>${fmt(f.eq.length)}</b>، موجود منها على الخريطة بالرقم الصريح <b>${fmt(f.on.length)}</b>${rows.length!==f.on.length?` (${fmt(rows.length)} نقطة على الخريطة)`:''}، وغير موجود <b>${fmt(f.off.length)}</b>.${f.backup&&f.backup.length?`<br>المغذي الاحتياطي المذكور في مستطيله: <b>${f.backup.join('، ')}</b>.`:''}${fp?`<br>مساره من خطوط رسم geo المتصلة بمعداته: هوائي متصل <b>${fp.oh_km}</b> كم، وأرضي متقطع <b>${fp.ug_km}</b> كم، بلون المغذي.`:'<br>لا مسار مثبت يعرض لهذا المغذي.'}`);
+ const list=$('eqList');list.style.display='block';
+ list.innerHTML=`<div class="small" style="padding:6px 4px"><b>معدات ${f.name} في الرسمة (${fmt(f.eq.length)})</b> — الموجودة على الخريطة أولًا، اضغط أي معدة للذهاب إليها:</div>`
+  +rows.map(i=>{const r=EQ.rows[i];return`<button data-i="${i}">${EQ.kinds[r[2]]} ${r[3]}${r[4]?' • '+r[4]+' ك.ف.أ':''} • على الخريطة</button>`;}).join('')
+  +(f.off.length?`<div class="small" style="padding:6px 4px"><b>غير موجودة على الخريطة (${fmt(f.off.length)}):</b> ${f.off.join('، ')}</div>`:'')
+  +(f.backup&&f.backup.length?`<div class="small" style="padding:6px 4px"><b>المغذي الاحتياطي:</b> ${f.backup.join('، ')}</div>`:'');
+ list.querySelectorAll('button').forEach(b=>b.onclick=()=>openEq(+b.dataset.i,true));
+}
 async function showFeeder(id){
+ const mf=manualFeeder(id);if(mf)return showManualFeeder(mf.st,mf.f);
  const meta=feederMeta(id);if(!meta)return;
  curFeeder=id;focusEq=false;$('feederSel').value=id;
  if(!FPATHS){FPATHS=await getJSON('data/dashboard8-feeder-paths.json?v='+V);for(const k of Object.keys(FPATHS))corrPathObj(FPATHS[k]);}
@@ -728,8 +759,11 @@ function openEq(i,fly){
  if(fly)map.flyTo({center:[r[0],r[1]],zoom:Math.max(map.getZoom(),16)});
  const html=`<div class="pop"><h3>${iconSVG(r[5],col,34)} ${kind} ${num||''}</h3>
   <div class="row">${cap?`القدرة القريبة: <b>${cap}</b> ك.ف.أ<br>`:''}
-  ${meta?`<span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${meta.color};vertical-align:-1px"></span> مربوط على مغذي: <b>${meta.name}</b> (${fid}) من ملف FINAL DISPATCH<br>المحطة: ${meta.stationName}<br>`
-        :'المغذي: <b>غير مربوط في ملف FINAL DISPATCH</b><br>'}
+  ${(()=>{const mf=curFeeder?manualFeeder(curFeeder):null;
+    if(mf&&num&&mf.f.eq.map(String).includes(String(num)))
+     return `<span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${feederColor(mf.f.id)};vertical-align:-1px"></span> مذكورة داخل مستطيل مغذي: <b>${mf.f.name}</b> في <b>${mf.st.name}</b> — جمع يدوي من الرسمة، ومطابقتها على الخريطة بالرقم الصريح<br>`;
+    return meta?`<span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${meta.color};vertical-align:-1px"></span> مربوط على مغذي: <b>${meta.name}</b> (${fid}) من ملف FINAL DISPATCH<br>المحطة: ${meta.stationName}<br>`
+        :'المغذي: <b>غير مربوط في ملف FINAL DISPATCH</b><br>';})()}
   الإحداثية المصححة على الأقمار: ${r[1].toFixed(6)}, ${r[0].toFixed(6)}<br>إحداثية رسمة GEO الأصلية: ${r[9].toFixed(6)}, ${r[8].toFixed(6)}</div>
   <div class="acts"><a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${r[1]},${r[0]}">📍 الذهاب للموقع</a>
   <button onclick="navigator.clipboard&&navigator.clipboard.writeText('${r[1].toFixed(6)}, ${r[0].toFixed(6)}');this.textContent='تم النسخ ✓'">نسخ الإحداثية</button></div></div>`;
@@ -753,17 +787,19 @@ function openTool(i,fly){
  selectedToolPopup=showPopup([r[0],r[1]],html);
  applyLayerToggles();
 }
-// المحطات المدرجة يدويًا محطة محطة من رسوماتها (فارغة حتى يبدأ الإدراج).
-// كل محطة: {name:'محطة ١',feeders:[{id:'1.01',name:'F-1.01',linked:0}]}
+// المحطات المدرجة يدويًا محطة محطة من مستطيلات رسوماتها في FINAL DISPATCH.
+// تُحمَّل من data/manual-stations.json؛ معدات كل مغذٍّ من مستطيله فقط،
+// والمطابقة على الخريطة بالرقم الصريح فقط، بلا أي استنتاج ربط.
 // بيانات ST القديمة باقية لألوان المغذيات وبطاقة المعدة والرابط العميق فقط،
 // ولا تظهر في قائمتي المحطات والمغذيات ولا في بحثهما.
-const MANUAL_STATIONS=[];
+let MANUAL_STATIONS=[];
+function manualFeeder(id){for(const st of MANUAL_STATIONS)for(const f of st.feeders)if(f.id===id)return{st,f};return null;}
 function buildUI(){
  const ss=$('stationSel');
  ss.innerHTML=MANUAL_STATIONS.length?'<option value="">كل المحطات</option>'
   :'<option value="">لا محطات مدرجة بعد — تُجمع يدويًا محطة محطة</option>';
  for(const s of MANUAL_STATIONS){
-  const o=document.createElement('option');o.value=s.name;o.textContent=`${s.name} (${fmt(s.feeders.length)} مغذيًا)`;ss.appendChild(o);}
+  const o=document.createElement('option');o.value=s.name;o.textContent=`${s.name} — ${fmt(s.feeders.length)} مغذيًا`;ss.appendChild(o);}
  const fillFeeders=station=>{
   const fs=$('feederSel');
   fs.innerHTML=MANUAL_STATIONS.length?'<option value="">كل المغذيات</option>'
@@ -772,12 +808,12 @@ function buildUI(){
    if(station&&s.name!==station)continue;
    const g=document.createElement('optgroup');g.label=s.name;
    for(const f of s.feeders){const o=document.createElement('option');o.value=f.id;
-    o.textContent=`${f.id} — ${f.name} (${fmt(f.linked)} معدة)`;g.appendChild(o);}
+    o.textContent=`${f.name} (${fmt(f.eq.length)} معدة في الرسمة)`;g.appendChild(o);}
    fs.appendChild(g);}};
  fillFeeders('');
  ss.onchange=()=>{curStation=ss.value;fillFeeders(curStation);
   if(curStation){const s=MANUAL_STATIONS.find(x=>x.name===curStation);
-   setStatus(`<b>${s.name}</b>: ${fmt(s.feeders.length)} مغذيًا خارجًا منها، مجموع معداتها المربوطة رسميًا <b>${fmt(s.feeders.reduce((a,f)=>a+f.linked,0))}</b>. اختر مغذيًا لعرض معداته ومساره على الخريطة.`);}
+   setStatus(`<b>${s.name}</b> (${s.asWritten||''}) — <b>${fmt(s.feeders.length)} مغذيًا</b> مجمعة يدويًا من مستطيلات رسمتها، معداتها المذكورة في الرسمة <b>${fmt(s.feeders.reduce((a,f)=>a+f.eq.length,0))}</b>، موجود منها على الخريطة بالرقم الصريح <b>${fmt(s.feeders.reduce((a,f)=>a+f.on.length,0))}</b>. اختر مغذيًا لإسقاط معداته ومساره على الخريطة.`);}
   else showAll();};
  $('feederSel').onchange=e=>{if(e.target.value)showFeeder(e.target.value);else showAll();};
  $('allBtn').onclick=()=>{ss.value='';fillFeeders('');showAll();};
@@ -864,7 +900,7 @@ function buildSearch(){
     label:`🏭 ${x.st.name} — ${fmt(x.st.feeders.length)} مغذيًا خارجًا منها`});}
   for(const x of feederIdx){const sc=score(x.keys,qn);if(sc<99)
    groups[0].items.push({t:'f',id:x.f.id,sc,sort:x.f.id,
-    label:`🔌 ${x.f.name} (${x.f.id}) — ${x.st.name} • ${fmt(x.f.linked)} معدة مربوطة`});}
+    label:`🔌 ${x.f.name} — ${x.st.name} • ${fmt(x.f.eq.length)} معدة في الرسمة، ${fmt(x.f.on.length)} على الخريطة`});}
   for(const x of eqIdx){const sc=score(x.keys,qn);if(sc<99){const r=x.r;
    groups[1].items.push({t:'e',i:x.i,sc,sort:EQ.kinds[r[2]]+' '+r[3],
     label:`${EQ.kinds[r[2]]} ${r[3]}${r[4]?' • '+r[4]+' ك.ف.أ':''}${EQ.feeders[r[6]]?' • مغذي '+EQ.feeders[r[6]]:' • غير مربوط'}`});}}
@@ -884,7 +920,7 @@ function buildSearch(){
   const total=groups.reduce((a,g)=>a+g.items.length,0);
   const flat=[];for(const g of groups)for(const it of g.items)flat.push(it);
   if(total)setStatus(`وجد البحث <b>${fmt(total)}</b> نتيجة فيها «${esc(q)}»: ${groups.filter(g=>g.items.length).map(g=>`${g.title} <b>${fmt(g.items.length)}</b>`).join('، ')}. مرّر القائمة واختر النتيجة يدويًا.`);
-  else setStatus('لا نتيجة مطابقة في معدات الخريطة أو أداة «مواقع المعدات» أو نصوص GEO. جرّب رقمًا أو جزءًا منه مثل ١١٨. قائمتا المحطات والمغذيات فارغتان حتى تُجمعا يدويًا محطة محطة.');
+  else setStatus('لا نتيجة مطابقة في معدات الخريطة أو أداة «مواقع المعدات» أو نصوص GEO. جرّب رقمًا أو جزءًا منه مثل ١١٨. المحطات تُجمع يدويًا محطة محطة.');
   const PAGE=250;let shown=0;
   const render=()=>{
    const limit=Math.min(total,shown+PAGE);let html=`<div class="rhead">نتائج «${esc(q)}»: ${fmt(total)} نتيجة — اختر يدويًا</div>`,idx=0;
@@ -914,13 +950,16 @@ function buildSearch(){
 }
 async function init(){
  const t0=performance.now();
- [EQ,ST,ICONS,ROT,TOOL,FINALONLY]=await Promise.all([
+ let MANUAL=null;
+ [EQ,ST,ICONS,ROT,TOOL,FINALONLY,MANUAL]=await Promise.all([
   getJSON('data/dashboard8-equipment.json?v='+V),
   getJSON('data/dashboard-stations.json?v='+V),
   getJSON('data/dashboard8-icons.json?v='+V),
   getJSON('data/dashboard12-rotation.json?v='+V).catch(()=>null),
   getJSON('data/dashboard14-tool-equipment.json?v='+V).catch(()=>null),
-  getJSON('data/dashboard-final-only.json?v='+V).catch(()=>null)]);
+  getJSON('data/dashboard-final-only.json?v='+V).catch(()=>null),
+  getJSON('data/manual-stations.json?v=20261221-inner-8').catch(()=>null)]);
+ MANUAL_STATIONS=(MANUAL&&MANUAL.stations)||[];
  for(const r of EQ.rows){r[8]=r[0];r[9]=r[1];const c=corrPt(r[0],r[1],1);r[0]=c[0];r[1]=c[1];}
  applyPalette();
  map=new maplibregl.Map({container:'map',style:styleFor('cad'),center:[45.96,28.43],zoom:12,
@@ -1000,5 +1039,5 @@ async function init(){
 }
 init().catch(e=>{$('loading').textContent='تعذر تحميل اللوحة: '+e.message;});
 </script>
-<script src="theme.js?v=20261221-inner-7"></script></body>
+<script src="theme.js?v=20261221-inner-8"></script></body>
 </html>
