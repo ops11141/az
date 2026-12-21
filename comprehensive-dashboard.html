@@ -130,7 +130,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 #results .more{text-align:center;color:#7fc7a5;font-weight:700}
 .maplibregl-ctrl-group{background:#10161c!important}.maplibregl-ctrl-group button{filter:invert(.85)}
 </style>
-<link rel="stylesheet" href="theme.css?v=20261221-inner-6"></head>
+<link rel="stylesheet" href="theme.css?v=20261221-inner-7"></head>
 <body>
 <div id="app">
 <header>
@@ -138,15 +138,15 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
   <div><h1>اللوحة الشاملة</h1><div class="sub">شبكة حفر الباطن والقيصومة والذيبية والصداوي — رسمة GEO كما هي</div></div>
   <div class="spacer"></div>
   <button class="hbtn" id="panelToggle" aria-expanded="false" aria-controls="side">☰ اللوحة</button>
-  <a class="hbtn" href="index.html?v=20261221-inner-6">الرئيسية</a>
+  <a class="hbtn" href="index.html?v=20261221-inner-7">الرئيسية</a>
 </header>
 <div id="toolbar">
   <div class="searchwrap">
-    <input id="search" type="search" placeholder="ابحث برقم أو جزء منه مثل ١١٨ أو 18619، أو مغذٍّ 8.12، أو اسم مثل القيصومة المتنقلة" autocomplete="off">
+    <input id="search" type="search" placeholder="ابحث برقم معدة أو جزء منه مثل ١١٨ أو 18619، أو نص من رسمة GEO" autocomplete="off">
     <div id="results"></div>
   </div>
-  <select id="stationSel"><option value="">كل المحطات</option></select>
-  <select id="feederSel"><option value="">كل المغذيات</option></select>
+  <select id="stationSel"><option value="">لا محطات مدرجة بعد — تُجمع يدويًا محطة محطة</option></select>
+  <select id="feederSel"><option value="">لا مغذيات مدرجة بعد — تُجمع يدويًا محطة محطة</option></select>
   <div class="seg" id="baseSeg">
     <button data-base="cad" class="on">📐 كاد GEO</button>
     <button data-base="sat">🛰️ أقمار</button>
@@ -753,13 +753,22 @@ function openTool(i,fly){
  selectedToolPopup=showPopup([r[0],r[1]],html);
  applyLayerToggles();
 }
+// المحطات المدرجة يدويًا محطة محطة من رسوماتها (فارغة حتى يبدأ الإدراج).
+// كل محطة: {name:'محطة ١',feeders:[{id:'1.01',name:'F-1.01',linked:0}]}
+// بيانات ST القديمة باقية لألوان المغذيات وبطاقة المعدة والرابط العميق فقط،
+// ولا تظهر في قائمتي المحطات والمغذيات ولا في بحثهما.
+const MANUAL_STATIONS=[];
 function buildUI(){
  const ss=$('stationSel');
- for(const s of ST.numeric_stations.concat(ST.named_stations)){
+ ss.innerHTML=MANUAL_STATIONS.length?'<option value="">كل المحطات</option>'
+  :'<option value="">لا محطات مدرجة بعد — تُجمع يدويًا محطة محطة</option>';
+ for(const s of MANUAL_STATIONS){
   const o=document.createElement('option');o.value=s.name;o.textContent=`${s.name} (${fmt(s.feeders.length)} مغذيًا)`;ss.appendChild(o);}
  const fillFeeders=station=>{
-  const fs=$('feederSel');fs.innerHTML='<option value="">كل المغذيات</option>';
-  for(const s of ST.numeric_stations.concat(ST.named_stations)){
+  const fs=$('feederSel');
+  fs.innerHTML=MANUAL_STATIONS.length?'<option value="">كل المغذيات</option>'
+   :'<option value="">لا مغذيات مدرجة بعد — تُجمع يدويًا محطة محطة</option>';
+  for(const s of MANUAL_STATIONS){
    if(station&&s.name!==station)continue;
    const g=document.createElement('optgroup');g.label=s.name;
    for(const f of s.feeders){const o=document.createElement('option');o.value=f.id;
@@ -767,7 +776,7 @@ function buildUI(){
    fs.appendChild(g);}};
  fillFeeders('');
  ss.onchange=()=>{curStation=ss.value;fillFeeders(curStation);
-  if(curStation){const s=ST.numeric_stations.concat(ST.named_stations).find(x=>x.name===curStation);
+  if(curStation){const s=MANUAL_STATIONS.find(x=>x.name===curStation);
    setStatus(`<b>${s.name}</b>: ${fmt(s.feeders.length)} مغذيًا خارجًا منها، مجموع معداتها المربوطة رسميًا <b>${fmt(s.feeders.reduce((a,f)=>a+f.linked,0))}</b>. اختر مغذيًا لعرض معداته ومساره على الخريطة.`);}
   else showAll();};
  $('feederSel').onchange=e=>{if(e.target.value)showFeeder(e.target.value);else showAll();};
@@ -819,7 +828,7 @@ function buildSearch(){
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  // Precomputed normalized indexes (partial-number search, Arabic/Western digits, separators ignored)
  const stationIdx=[],feederIdx=[],eqIdx=[],toolIdx=[];
- for(const st of ST.numeric_stations.concat(ST.named_stations)){
+ for(const st of MANUAL_STATIONS){
   stationIdx.push({st,keys:[normSearch(st.name)]});
   for(const f of st.feeders)feederIdx.push({st,f,keys:[normSearch(f.id),normSearch(f.name),normSearch(st.name),normSearch(f.id+' '+f.name+' '+st.name)]});
  }
@@ -875,7 +884,7 @@ function buildSearch(){
   const total=groups.reduce((a,g)=>a+g.items.length,0);
   const flat=[];for(const g of groups)for(const it of g.items)flat.push(it);
   if(total)setStatus(`وجد البحث <b>${fmt(total)}</b> نتيجة فيها «${esc(q)}»: ${groups.filter(g=>g.items.length).map(g=>`${g.title} <b>${fmt(g.items.length)}</b>`).join('، ')}. مرّر القائمة واختر النتيجة يدويًا.`);
-  else setStatus('لا نتيجة مطابقة في معدات الخريطة أو أداة «مواقع المعدات» أو المحطات والمغذيات. جرّب رقمًا أو جزءًا منه مثل ١١٨، أو مغذيًا بصيغة 8.12، أو اسمًا واضحًا.');
+  else setStatus('لا نتيجة مطابقة في معدات الخريطة أو أداة «مواقع المعدات» أو نصوص GEO. جرّب رقمًا أو جزءًا منه مثل ١١٨. قائمتا المحطات والمغذيات فارغتان حتى تُجمعا يدويًا محطة محطة.');
   const PAGE=250;let shown=0;
   const render=()=>{
    const limit=Math.min(total,shown+PAGE);let html=`<div class="rhead">نتائج «${esc(q)}»: ${fmt(total)} نتيجة — اختر يدويًا</div>`,idx=0;
@@ -885,7 +894,7 @@ function buildSearch(){
     for(const o of slice){html+=`<button data-j="${idx}">${esc(o.label)}</button>`;idx++;}
     if(idx>=limit)break;}
    if(limit<total)html+=`<button class="more" data-more="1">عرض المزيد (${fmt(total-limit)} نتيجة باقية)</button>`;
-   box.innerHTML=total?html:'<div class="none">لا نتيجة مطابقة. جرّب رقمًا أو جزءًا منه مثل ١١٨، أو مغذيًا بصيغة 8.12، أو اسمًا واضحًا.</div>';
+   box.innerHTML=total?html:'<div class="none">لا نتيجة مطابقة. جرّب رقم معدة أو جزءًا منه مثل ١١٨، أو نصًا من رسمة GEO.</div>';
    box.style.display='block';
    box.querySelectorAll('button[data-j]').forEach(b=>b.onclick=()=>{const o=flat[+b.dataset.j];box.style.display='none';
     if(o.t==='f')showFeeder(o.id);
@@ -991,5 +1000,5 @@ async function init(){
 }
 init().catch(e=>{$('loading').textContent='تعذر تحميل اللوحة: '+e.message;});
 </script>
-<script src="theme.js?v=20261221-inner-6"></script></body>
+<script src="theme.js?v=20261221-inner-7"></script></body>
 </html>
