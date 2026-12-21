@@ -130,7 +130,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 #results .more{text-align:center;color:#7fc7a5;font-weight:700}
 .maplibregl-ctrl-group{background:#10161c!important}.maplibregl-ctrl-group button{filter:invert(.85)}
 </style>
-<link rel="stylesheet" href="theme.css?v=20261221-inner-21"></head>
+<link rel="stylesheet" href="theme.css?v=20261221-inner-22"></head>
 <body>
 <div id="app">
 <header>
@@ -138,7 +138,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
   <div><h1>اللوحة الشاملة</h1><div class="sub">شبكة حفر الباطن والقيصومة والذيبية والصداوي — رسمة GEO كما هي</div></div>
   <div class="spacer"></div>
   <button class="hbtn" id="panelToggle" aria-expanded="false" aria-controls="side">☰ اللوحة</button>
-  <a class="hbtn" href="index.html?v=20261221-inner-21">الرئيسية</a>
+  <a class="hbtn" href="index.html?v=20261221-inner-22">الرئيسية</a>
 </header>
 <div id="toolbar">
   <div class="searchwrap">
@@ -294,7 +294,7 @@ function corrPathObj(o){if(!o||o.__corr)return o;
   if(Array.isArray(o[k]))o[k]=corrCoords(o[k],1);
   else for(const lay of Object.keys(o[k]))o[k][lay]=corrCoords(o[k][lay],1);}
  o.__corr=1;return o;}
-function feederColor(id){const i=Math.max(0,EQ.feeders.indexOf(id));const hue=(i*137.508)%360;
+function feederColor(id){let i=EQ.feeders.indexOf(id);if(i<0){i=0;for(const ch of String(id))i=(i*31+ch.charCodeAt(0))%997;}const hue=(i*137.508)%360;
  const s=.42,l=.60,a=s*Math.min(l,1-l),f=n=>{const k=(n+hue/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0');};
  return '#'+f(0)+f(8)+f(4);}
 function applyPalette(){for(const s of ST.numeric_stations.concat(ST.named_stations))for(const f of s.feeders)f.color=feederColor(f.id);
@@ -973,7 +973,7 @@ async function init(){
   getJSON('data/dashboard12-rotation.json?v='+V).catch(()=>null),
   getJSON('data/dashboard14-tool-equipment.json?v='+V).catch(()=>null),
   getJSON('data/dashboard-final-only.json?v='+V).catch(()=>null),
-  getJSON('data/manual-stations.json?v=20261221-inner-21').catch(()=>null)]);
+  getJSON('data/manual-stations.json?v=20261221-inner-22').catch(()=>null)]);
  MANUAL_STATIONS=(MANUAL&&MANUAL.stations)||[];
  for(const r of EQ.rows){r[8]=r[0];r[9]=r[1];const c=corrPt(r[0],r[1],1);r[0]=c[0];r[1]=c[1];}
  applyPalette();
@@ -1056,5 +1056,5 @@ async function init(){
 }
 init().catch(e=>{$('loading').textContent='تعذر تحميل اللوحة: '+e.message;});
 </script>
-<script src="theme.js?v=20261221-inner-21"></script></body>
+<script src="theme.js?v=20261221-inner-22"></script></body>
 </html>
