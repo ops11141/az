@@ -138,7 +138,6 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
   <div class="seg" id="baseSeg">
     <button data-base="cad" class="on">📐 كاد GEO</button>
     <button data-base="sat">🛰️ أقمار</button>
-    <button data-base="s2" title="Sentinel-2 بتاريخ 2026-12-10 بدقة 10م لحفر الباطن والقيصومة">🛰️ حديثة 2026</button>
     <button data-base="streets">🗺️ شوارع</button>
     <button data-base="dark">🌙 داكن</button>
   </div>
@@ -164,7 +163,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261221-dashboard-38';
+const V='20261221-dashboard-39';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
@@ -781,7 +780,7 @@ function buildUI(){
  $('sourceNote').textContent+=' إسقاط GEO الحالي بسحب كامل الرسمة جنوبًا غربيًا حتى يقع المربع البنفسجي الخفيف عند SECTOR 162 داخل المربع الأخضر الذي رسمه محمد ويتطابق المخطط السكني مع البيوت، بأهمية قصوى لوسط المدينة وترك هجرة الطليعة. تحويل أفيني واحد لكل الطبقات بلا جزء جزء، مضبوط على إحداثيات المعدات الصحيحة في أداة مواقع المعدات؛ ثم سحب إضافي 6م غربًا و6م جنوبًا بعد صورة محمد التي أظهرت المربع ما زال شمالًا شرقيًا عن القطعة، فصار وسيط باقي معدات وسط المدينة نحو 18م وباقي 16203 نحو 0.3م و16201 نحو 0.6م عن إحداثيتيهما الصحيحتين. الانطباق تقريبي لا مطابقة كل معدة 100%، وABS-725 ليست مرجع ضبط، ومخطط هجرة ابن شرار منزاح موضعيًا في الرسمة، وبعيدًا جنوبًا وشمالًا قد يكبر الباقي لاستقراء التحويل. الإحداثية المصححة للعرض والأصلية من GEO معروضتان في البطاقة، ولا يُعتمد على الموضع وحده لتشغيل أو فصل.';
  $('sourceNote').textContent+=' خطوط علامة المساجد الزرقاء الطويلة التي كانت تخترق الخريطة أُزيلت وحدها: سببها معالجة تعبئة HATCH على طبقة MASJID في استخراج GEO، فنشأ 351 مقطعًا أزرق أطول من 651م أحد طرفيه عند علامة المسجد والآخر عند نقطة بعيدة مشتركة. علامات المساجد نفسها باقية في مواضعها بأحجامها الأصلية (هندستها لا تتجاوز 62م)، وبقية بيانات GEO والإسقاط وأرقام المعدات لم تتغير.';
  $('panelToggle').onclick=()=>$('side').classList.toggle('open');
- setBase(localStorage.getItem('dash-base12')||'cad');
+ setBase(['cad','sat','streets','dark'].includes(localStorage.getItem('dash-base12'))?localStorage.getItem('dash-base12'):'cad');
  buildSearch();
 }
 function normSearch(v){
