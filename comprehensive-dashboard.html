@@ -66,6 +66,8 @@ html[data-theme=dark] .safety{background:#2b2410;color:#ecd9a0;border-color:#5c4
 .pop .acts a.go{background:#07583f;color:#fff;border-color:#07583f;font-weight:700}
 #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(238,243,241,.72);z-index:15;font-size:17px;font-weight:700;color:var(--brand);backdrop-filter:blur(2px)}
 #panelToggle{display:none}
+#sideBackdrop{display:none}
+#sideClose{display:none}
 .nowrap{white-space:nowrap}
 html[data-theme=dark] .maplibregl-popup-content{background:var(--panel);color:var(--text)}
 html[data-theme=dark] .maplibregl-popup-tip{border-top-color:var(--panel);border-bottom-color:var(--panel)}
@@ -74,12 +76,22 @@ html[data-theme=dark] #loading{background:rgba(12,21,18,.72);color:#7fd6b2}
 html[data-theme=dark] .maplibregl-ctrl-group{background:var(--panel)}
 html[data-theme=dark] .maplibregl-ctrl-group button{filter:invert(.9)}
 @media(max-width:900px){
- header h1{font-size:17px}header .sub{display:none}
- #side{position:absolute;top:0;bottom:0;inset-inline-start:0;width:min(86vw,340px);transform:translateX(105%);transition:transform .25s;box-shadow:var(--shadow)}
- html[dir=rtl] #side{transform:translateX(-105%)}
- #side.open{transform:none!important}
+ header{padding:7px 10px;gap:8px}header h1{font-size:17px}header .sub{display:none}
+ .hbtn{padding:7px 10px;font-size:13px}
+ #toolbar{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:8px}
+ .searchwrap{grid-column:1/-1;max-width:none}
+ #search{padding:9px 12px}
+ select{width:100%;max-width:none;padding:9px 10px}
+ .seg{grid-column:1/-1}.seg button{flex:1;padding:8px 2px;font-size:12px;white-space:nowrap}
+ .tbtn{padding:9px 8px}
+ #app,#main{width:100%;overflow:hidden}
+ #map{flex:1 1 100%;width:100%}
+ #side{position:absolute;top:0;bottom:0;left:0;right:auto;width:min(86vw,340px);max-width:340px;transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s;box-shadow:var(--shadow);z-index:60}
+ #side.open{transform:translateX(0)!important;visibility:visible}
+ #sideBackdrop{display:block;position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:55;opacity:0;pointer-events:none;transition:opacity .25s}
+ #sideBackdrop.show{opacity:1;pointer-events:auto}
+ #sideClose{display:flex;align-items:center;justify-content:center;align-self:flex-start;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#16211c;color:#cfe8da;font:inherit;font-size:13.5px;cursor:pointer}
  #panelToggle{display:inline-block}
- select{max-width:46vw}
 }
 
 /* GEO CAD redesign */
@@ -125,7 +137,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
   <div class="logo">طاقة</div>
   <div><h1>اللوحة الشاملة</h1><div class="sub">شبكة حفر الباطن والقيصومة والذيبية والصداوي — رسمة GEO كما هي</div></div>
   <div class="spacer"></div>
-  <button class="hbtn" id="panelToggle">☰ اللوحة</button>
+  <button class="hbtn" id="panelToggle" aria-expanded="false" aria-controls="side">☰ اللوحة</button>
   <a class="hbtn" href="index.html">الرئيسية</a>
 </header>
 <div id="toolbar">
@@ -146,7 +158,9 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 <div id="main">
   <div id="map"><div id="loading">جاري تحميل الخريطة والشبكة…</div></div>
+  <div id="sideBackdrop"></div>
   <aside id="side">
+    <button id="sideClose" aria-label="إغلاق اللوحة">✕ إغلاق</button>
     <section class="card"><h2>الحالة</h2><div id="status">جاري التحميل…</div>
       <div id="eqList"></div>
     </section>
@@ -163,9 +177,19 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261221-dashboard-39';
+const V='20261221-dashboard-40';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
+function setPanel(open){
+ $('side').classList.toggle('open',open);
+ $('sideBackdrop').classList.toggle('show',open);
+ $('panelToggle').setAttribute('aria-expanded',open?'true':'false');
+ $('panelToggle').textContent=open?'✕ إخفاء':'☰ اللوحة';
+}
+$('panelToggle').onclick=()=>setPanel(!$('side').classList.contains('open'));
+$('sideClose').onclick=()=>setPanel(false);
+$('sideBackdrop').onclick=()=>setPanel(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')setPanel(false);});
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
 let curFeeder='', curStation='', baseMode='cad', focusEq=false, CAD=null, ROT=null;
 let selectedTool=-1, selectedToolPopup=null, activePopup=null;
@@ -779,7 +803,6 @@ function buildUI(){
  $('sourceNote').textContent+=' بيانات رسمة GEO كاملة الآن: كل الهندسة (868,962 مقطعًا بعد حذف التكرار الحرفي) وكل النصوص الأصلية (56,759 نصًا بعد حذف التكرار، منها نصوص داخل البلوكات وتفاصيل المحطات وإحداثيات X/Y) بألوانها وأنماط خطوطها ودورانها وارتفاعاتها، تُحمَّل خلايا بحسب منطقة العرض وتظهر بتكبير الخريطة، وقابلة للبحث. طبقتا LEVEL_25 وLEVEL_60 مطفأتان في الرسمة نفسها فلم تُعرضا، و311 إدراج بلوك بلا تعريف في الملف لا هندسة له. صورة «حديثة 2026» أُعيد إسقاط صفوفها إلى Web Mercator حتى لا تنزاح شمالًا حتى 39م في وسط الإطار عند عرضها على خريطة MapLibre؛ نزوح كاد GEO قِيس بنقاط تحكم مؤكدة فثبت أنه موضعي متغير بحسب المنطقة واللوحة، لا إزاحة ثابتة ولا تحويل مرجع واحد: عند ABS-725 إحداثية GEO هي 46.755657,28.005788 وموقعها الأصلي المؤكد 46.7540621,28.0074746 أي التصحيح 157م غربًا و186م شمالًا، بينما أراضي وسط المدينة تحتاج +42م شرقًا و+17م شمالًا على الأقمار وتقاطع الدوّارات +85/+35 وغرب المدينة +15/+9 وشمالها +30/−1. لذلك حقلان: حقل أراضٍ وطرق من 9 نقاط تحكم على أقمار Esri، وحقل شبكة كهرباء من 382 معدة ABS/RMU/EOS مطابقة بالرقم بين GEO وأداة مواقع المعدات ونقطة ABS-725 المؤكدة، يُستوفى كل منهما موضعيًا ويطبق عند العرض فقط على طبقته؛ إحداثيات ملفات البيانات الأصلية لم تتغير وتظهر في بطاقة المعدة بجانب المصححة، ومعدات أداة مواقع المعدات لم تُزح. ثم بأمر محمد عُدّل النزوح من الجوانب كلها حول مركز وسط المدينة (45.96,28.43 قرب SECTOR 162) بدل السحب العام الواحد، لأن دوّارات الصداوي شرقًا تحتاج شرقًا والصفيري غربًا يحتاج غربًا: قِيس الباقي على أقمار Esri عند الدوّارات والصفيري والمركز والجنوب والشمال والمباني البيضاء شرقًا فلامئم مقياس متباين حول المركز، شرق-غرب ×1.00143 وشمال-جنوب ×0.99915 مع إزاحة عند المركز +20م شرقًا و+22م شمالًا دُمج فيها السحب العام السابق، يطبق على كاد GEO كله بمعداته ومساراته ونصوصه ويخفت حدّ المقياس بعد نحو 28كم من المركز حتى لا يُستقرأ خارج منطقة القياس. بقاياه عند نقاط القياس نحو 0–10م عدا الدوّارات نحو 10م لتشوه محلي، وABS-725 المعروضة أبعد عن موقعها المؤكد بنحو 30م شمالًا شرقيًا مقابل انطباق حدود الأراضي في المدينة والصفيري، وبين النقاط قد يبقى انحراف محلي بعشرات الأمتار، فلا تعتمد على الموضع وحده لتشغيل أو فصل. ثم بصورة محمد لمحول 16032 ثبت أن طبقة معدات الشبكة منزاحة عن طبقة حدود الأراضي: المعدة كانت شمالًا شرقيًا عن موقعها عند نقطة الأداة 160-032 بمسافة 54م، والمطابقة الرقمية الدقيقة بين GEO والأداة (5,609 مطابقة بنمط 16032=160-032) أظهرت باقيًا وسيطًا في وسط المدينة −27/−26م، فأُزيل تحويل المركز المضبوط على الأراضي عن طبقة الشبكة وأُضيف لها حقل باقٍ من وسائط خلايا المطابقات ونقطة 16032 المؤكدة، فصار باقي الوسط الوسيط نحو −3/−1م وABS-725 على موقعها المؤكد تمامًا و16032 على بعد نحو 7م من موقعها الواقعي، وحدود الأراضي والصفيري والصداوي والجنوب كما هي دون تغيير.';
  $('sourceNote').textContent+=' إسقاط GEO الحالي بسحب كامل الرسمة جنوبًا غربيًا حتى يقع المربع البنفسجي الخفيف عند SECTOR 162 داخل المربع الأخضر الذي رسمه محمد ويتطابق المخطط السكني مع البيوت، بأهمية قصوى لوسط المدينة وترك هجرة الطليعة. تحويل أفيني واحد لكل الطبقات بلا جزء جزء، مضبوط على إحداثيات المعدات الصحيحة في أداة مواقع المعدات؛ ثم سحب إضافي 6م غربًا و6م جنوبًا بعد صورة محمد التي أظهرت المربع ما زال شمالًا شرقيًا عن القطعة، فصار وسيط باقي معدات وسط المدينة نحو 18م وباقي 16203 نحو 0.3م و16201 نحو 0.6م عن إحداثيتيهما الصحيحتين. الانطباق تقريبي لا مطابقة كل معدة 100%، وABS-725 ليست مرجع ضبط، ومخطط هجرة ابن شرار منزاح موضعيًا في الرسمة، وبعيدًا جنوبًا وشمالًا قد يكبر الباقي لاستقراء التحويل. الإحداثية المصححة للعرض والأصلية من GEO معروضتان في البطاقة، ولا يُعتمد على الموضع وحده لتشغيل أو فصل.';
  $('sourceNote').textContent+=' خطوط علامة المساجد الزرقاء الطويلة التي كانت تخترق الخريطة أُزيلت وحدها: سببها معالجة تعبئة HATCH على طبقة MASJID في استخراج GEO، فنشأ 351 مقطعًا أزرق أطول من 651م أحد طرفيه عند علامة المسجد والآخر عند نقطة بعيدة مشتركة. علامات المساجد نفسها باقية في مواضعها بأحجامها الأصلية (هندستها لا تتجاوز 62م)، وبقية بيانات GEO والإسقاط وأرقام المعدات لم تتغير.';
- $('panelToggle').onclick=()=>$('side').classList.toggle('open');
  setBase(['cad','sat','streets','dark'].includes(localStorage.getItem('dash-base12'))?localStorage.getItem('dash-base12'):'cad');
  buildSearch();
 }
