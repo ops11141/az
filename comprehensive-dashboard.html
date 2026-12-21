@@ -131,7 +131,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 #results .more{text-align:center;color:#7fc7a5;font-weight:700}
 .maplibregl-ctrl-group{background:#10161c!important}.maplibregl-ctrl-group button{filter:invert(.85)}
 </style>
-<link rel="stylesheet" href="theme.css?v=20261221-inner-33"></head>
+<link rel="stylesheet" href="theme.css?v=20261222-inner-34"></head>
 <body>
 <div id="app">
 <header>
@@ -139,7 +139,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
   <div><h1>اللوحة الشاملة</h1><div class="sub">شبكة حفر الباطن والقيصومة والذيبية والصداوي — رسمة GEO كما هي</div></div>
   <div class="spacer"></div>
   <button class="hbtn" id="panelToggle" aria-expanded="false" aria-controls="side">☰ اللوحة</button>
-  <a class="hbtn" href="index.html?v=20261221-inner-33">الرئيسية</a>
+  <a class="hbtn" href="index.html?v=20261222-inner-34">الرئيسية</a>
 </header>
 <div id="toolbar">
   <div class="searchwrap">
@@ -148,7 +148,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
   </div>
   <select id="stationSel"><option value="">لا محطات مدرجة بعد — تُجمع يدويًا محطة محطة</option></select>
   <select id="feederSel"><option value="">لا مغذيات مدرجة بعد — تُجمع يدويًا محطة محطة</option></select>
-  <button class="tbtn" id="isolateBtn" aria-pressed="false" title="إبقاء مسار المغذي المختار ومعداته فقط على الخريطة">👁️ عزل المغذي</button>
+  <button class="tbtn" id="isolateBtn" aria-pressed="false" title="تمييز مسار المغذي المختار ومعداته، مع بقاء كل أرقام المعدات وكل الخطوط الهوائية والأرضية ظاهرة">👁️ عزل المغذي</button>
   <div class="seg" id="baseSeg">
     <button data-base="cad" class="on">📐 كاد GEO</button>
     <button data-base="sat">🛰️ أقمار</button>
@@ -587,23 +587,36 @@ function applyGeoVisibility(){
  if(map.getLayer('paths-ug'))map.setPaintProperty('paths-ug','line-opacity',satWide?.35:.85);
  applyIsolateVisibility();
 }
-// عزل المغذي: يبقى مساره ومعداته فقط، وتختفي بقية الشبكة وبيانات GEO المتداخلة
+// عزل المغذي: يبقى مساره ومعداته مميزة، وتُستثنى من العزل كل أرقام المعدات
+// وكل الخطوط الهوائية والأرضية فتبقى ظاهرة، وتختفي بقية البيانات المتداخلة
 function applyIsolateVisibility(){
  if(!map||!isolateFeeder||!curFeeder)return;
  const hide=['cad-parcel','cad-outline','cad-road','cad-building','cad-green','cad-sectors',
-  'geo-lines-0','geo-lines-1','geo-lines-2','geo-lines-3','geo-lines-4','geo-texts','geo-texts-ar',
-  'paths-oh','paths-ug','paths-other','clusters','cluster-count','eq-icons','eq-labels','eq-labels-close',
-  'tool-clusters','tool-cluster-count','tool-icons','tool-points','tool-labels','tool-labels-close',
-  'toolf-icons','toolf-points','toolf-labels'];
+  'geo-texts','geo-texts-ar','paths-other','clusters','cluster-count','eq-icons',
+  'tool-clusters','tool-cluster-count','tool-icons','tool-points'];
  for(const id of hide)if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');
+ // كل الخطوط الهوائية المتصلة والأرضية المتقطعة ظاهرة رغم العزل
+ for(const id of ['paths-oh','paths-ug','fpath-casing','fpath-oh','fpath-ug','fpath-other'])
+  if(map.getLayer(id))map.setLayoutProperty(id,'visibility','visible');
+ if(map.getLayer('paths-oh'))map.setPaintProperty('paths-oh','line-opacity',.85);
+ if(map.getLayer('paths-ug'))map.setPaintProperty('paths-ug','line-opacity',.9);
+ // خطوط وكابلات GEO الأصلية وقنواتها ظاهرة، وبقية هندسة GEO مخفية
+ for(const dash of [0,1,2,3,4]){
+  const id='geo-lines-'+dash;
+  if(map.getLayer(id)){
+   map.setLayoutProperty(id,'visibility','visible');
+   map.setFilter(id,['all',['==',['get','dash'],dash],['in',['get','grp'],['literal',['net','duct']]]]);}}
+ // كل أرقام المعدات ظاهرة رغم العزل، ومعدات المغذي المختار مميزة برموزها
+ for(const id of ['eq-labels','eq-labels-close','tool-labels','tool-labels-close','eqf-icons','eqf-labels'])
+  if(map.getLayer(id))map.setLayoutProperty(id,'visibility','visible');
  drawGeoTexts();
 }
 function setIsolate(on){
- if(on&&!curFeeder){setStatus('اختر مغذيًا أولًا من قائمة المغذيات، ثم فعّل <b>عزل المغذي</b> ليبقى مساره ومعداته فقط على الخريطة.');return;}
+ if(on&&!curFeeder){setStatus('اختر مغذيًا أولًا من قائمة المغذيات، ثم فعّل <b>عزل المغذي</b> ليتميز مساره ومعداته على الخريطة.');return;}
  isolateFeeder=on;
  const b=$('isolateBtn');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
  if(on){applyLayerToggles();applyIsolateVisibility();
-  setStatus('عزل المغذي مفعّل: على الخريطة الآن <b>مسار المغذي المختار ومعداته فقط</b>. أوقف الزر لعودة بقية الشبكة والبيانات كما كانت.');}
+  setStatus('عزل المغذي مفعّل: <b>مسار المغذي المختار ومعداته مميزة</b>، وكل أرقام المعدات وكل الخطوط الهوائية والأرضية ظاهرة، واختفت الحدود والأراضي ونصوص GEO المتداخلة. أوقف الزر لعودة بقية البيانات كما كانت.');}
  else{setBase(baseMode);applyLayerToggles();applyGeoVisibility();
   setStatus('عزل المغذي متوقف: عادت <b>بقية الشبكة والبيانات</b> إلى الخريطة كما كانت، ومسار المغذي المختار ومعداته ما زالت ظاهرة. فعّل الزر لعزله وحده.');}
 }
@@ -1070,7 +1083,7 @@ async function init(){
   getJSON('data/dashboard12-rotation.json?v='+V).catch(()=>null),
   getJSON('data/dashboard14-tool-equipment.json?v='+V).catch(()=>null),
   getJSON('data/dashboard-final-only.json?v='+V).catch(()=>null),
-  getJSON('data/manual-stations.json?v=20261221-inner-33').catch(()=>null)]);
+  getJSON('data/manual-stations.json?v=20261222-inner-34').catch(()=>null)]);
  MANUAL_STATIONS=(MANUAL&&MANUAL.stations)||[];
  for(const r of EQ.rows){r[8]=r[0];r[9]=r[1];const c=corrPt(r[0],r[1],1);r[0]=c[0];r[1]=c[1];}
  applyPalette();
@@ -1153,5 +1166,5 @@ async function init(){
 }
 init().catch(e=>{console.error(e);const L=$('loading');if(L)L.innerHTML='تعذر تحميل اللوحة: '+e.message+'<br><button onclick="location.reload()" style="margin-top:10px;padding:8px 18px;border-radius:10px;border:0;background:#0b7a55;color:#fff;font:inherit;cursor:pointer">إعادة المحاولة</button>';});
 </script>
-<script src="theme.js?v=20261221-inner-33"></script></body>
+<script src="theme.js?v=20261222-inner-34"></script></body>
 </html>
