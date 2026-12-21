@@ -164,7 +164,7 @@ header h1{font-size:17px;font-weight:700}header .sub{font-size:11.5px;color:var(
 </div>
 </div>
 <script>
-const V='20261221-dashboard-28';
+const V='20261221-dashboard-29';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-US');
 let map, EQ=null, ST=null, ICONS=null, PATHS=null, FPATHS=null, FINALONLY=null, TOOL=null;
@@ -242,8 +242,11 @@ function netCorrM(lon,lat){let nx=0,ny=0,den=0;const bw2=2*2000*2000;
  for(const c of NET_CORR){const dx=(lon-c[0])*98000,dy=(lat-c[1])*110540;
   const w=c[4]*Math.exp(-(dx*dx+dy*dy)/bw2);nx+=w*c[2];ny+=w*c[3];den+=w;}
  return den>1e-12?[nx/den,ny/den]:geoCorrM(lon,lat);}
+// تحريك عام موحد بأمر محمد: سحب كاد GEO كله (أراضٍ ومعدات ومسارات ونصوص) 15م شرقًا و15م شمالًا
+// فوق الحقلين، مقاس من المستطيلات البيضاء عند ABS-725 والصفيري والدوّارات؛ معدات الأداة لا تُزح.
+const GLOBAL_SHIFT=[15,15];
 function corrPt(lon,lat,net){const m=net?netCorrM(lon,lat):geoCorrM(lon,lat);
- return[lon+m[0]/(111320*Math.cos(lat*Math.PI/180)),lat+m[1]/110540];}
+ return[lon+(m[0]+GLOBAL_SHIFT[0])/(111320*Math.cos(lat*Math.PI/180)),lat+(m[1]+GLOBAL_SHIFT[1])/110540];}
 function corrCoords(a,net){ // مصفوفات إحداثيات متداخلة [lon,lat] أو أعمق
  if(Array.isArray(a)&&a.length===2&&typeof a[0]==='number'&&typeof a[1]==='number')return corrPt(a[0],a[1],net);
  if(Array.isArray(a))return a.map(x=>corrCoords(x,net));
@@ -745,7 +748,7 @@ function buildUI(){
   +(TOOL?`<div class="stat"><b>${fmt(TOOL.uniquePoints)}</b><span>معدة من أداة المعدات على الخريطة</span></div>`:'')
   +`<div class="stat"><b>56,759</b><span>نص GEO أصلي بموضعه ودورانه</span></div><div class="stat"><b>868,962</b><span>مقطع هندسة GEO كاملة</span></div>`;
  $('sourceNote').textContent=EQ.sourceNote+(TOOL?` أُضيفت معدات أداة «مواقع المعدات» كلها: ${fmt(TOOL.totalRows)} سجلًا صارت ${fmt(TOOL.uniquePoints)} نقطة فريدة بعد حذف التكرار الحرفي، منها ABS ${fmt(TOOL.counts.ABS)} وRMU ${fmt(TOOL.counts.RMU)} وEOS ${fmt(TOOL.counts.EOS)} ومرقمة ${fmt(TOOL.counts.NUM+TOOL.counts.ALNUM+TOOL.counts.OTHER)}، و${TOOL.invalid.length} بلا إحداثية صالحة فلا موقع لها. أرقام الأداة بنظام ترقيم مختلف عن رسمتي geo وFINAL فلم تُوحّد مع معدات اللوحة ولا نُسبت لمغذٍّ بالاستنتاج؛ تظهر رمادية برموز بلوكات ABS وRMU وEOS الحقيقية، والمرقمة بنقاط صغيرة لأن نوعها غير مصرّح في الأداة.`:'')+' الخريطة الافتراضية رسمة GEO نفسها: حدود القطع والقطاعات والطرق من طبقاتها الهندسية على خلفية داكنة. الأقمار خيار ثانوي من Esri وصورتها عند حفر الباطن من 2020-06-08 بدقة 0.5م، ولا يوجد مصدر أحدث مجاني بلا مفتاح مرخّص لاستخدام عمل رسمي؛ وخيار «حديثة 2026» صورة Sentinel-2 بتاريخ 2026-12-10 بدقة 10م بنيناها من بيانات Copernicus المفتوحة لحفر الباطن والقيصومة فقط، أحدث لكنها أقل دقة من أقمار Esri فتظهر الأحياء والطرق والمباني الكبيرة لا تفاصيل المبنى الواحد. Contains modified Copernicus Sentinel data 2026.';
- $('sourceNote').textContent+=' بيانات رسمة GEO كاملة الآن: كل الهندسة (868,962 مقطعًا بعد حذف التكرار الحرفي) وكل النصوص الأصلية (56,759 نصًا بعد حذف التكرار، منها نصوص داخل البلوكات وتفاصيل المحطات وإحداثيات X/Y) بألوانها وأنماط خطوطها ودورانها وارتفاعاتها، تُحمَّل خلايا بحسب منطقة العرض وتظهر بتكبير الخريطة، وقابلة للبحث. طبقتا LEVEL_25 وLEVEL_60 مطفأتان في الرسمة نفسها فلم تُعرضا، و311 إدراج بلوك بلا تعريف في الملف لا هندسة له. صورة «حديثة 2026» أُعيد إسقاط صفوفها إلى Web Mercator حتى لا تنزاح شمالًا حتى 39م في وسط الإطار عند عرضها على خريطة MapLibre؛ نزوح كاد GEO قِيس بنقاط تحكم مؤكدة فثبت أنه موضعي متغير بحسب المنطقة واللوحة، لا إزاحة ثابتة ولا تحويل مرجع واحد: عند ABS-725 إحداثية GEO هي 46.755657,28.005788 وموقعها الأصلي المؤكد 46.7540621,28.0074746 أي التصحيح 157م غربًا و186م شمالًا، بينما أراضي وسط المدينة تحتاج +42م شرقًا و+17م شمالًا على الأقمار وتقاطع الدوّارات +85/+35 وغرب المدينة +15/+9 وشمالها +30/−1. لذلك حقلان: حقل أراضٍ وطرق من 9 نقاط تحكم على أقمار Esri، وحقل شبكة كهرباء من 382 معدة ABS/RMU/EOS مطابقة بالرقم بين GEO وأداة مواقع المعدات ونقطة ABS-725 المؤكدة، يُستوفى كل منهما موضعيًا ويطبق عند العرض فقط على طبقته؛ إحداثيات ملفات البيانات الأصلية لم تتغير وتظهر في بطاقة المعدة بجانب المصححة، ومعدات أداة مواقع المعدات لم تُزح. الباقي عند ABS-725 أقل من متر، وعند نقاط تحكم الأراضي ضمن عدم يقين القياس 5–15م، وبين النقاط قد يبقى انحراف محلي بعشرات الأمتار، فلا تعتمد على الموضع وحده لتشغيل أو فصل.';
+ $('sourceNote').textContent+=' بيانات رسمة GEO كاملة الآن: كل الهندسة (868,962 مقطعًا بعد حذف التكرار الحرفي) وكل النصوص الأصلية (56,759 نصًا بعد حذف التكرار، منها نصوص داخل البلوكات وتفاصيل المحطات وإحداثيات X/Y) بألوانها وأنماط خطوطها ودورانها وارتفاعاتها، تُحمَّل خلايا بحسب منطقة العرض وتظهر بتكبير الخريطة، وقابلة للبحث. طبقتا LEVEL_25 وLEVEL_60 مطفأتان في الرسمة نفسها فلم تُعرضا، و311 إدراج بلوك بلا تعريف في الملف لا هندسة له. صورة «حديثة 2026» أُعيد إسقاط صفوفها إلى Web Mercator حتى لا تنزاح شمالًا حتى 39م في وسط الإطار عند عرضها على خريطة MapLibre؛ نزوح كاد GEO قِيس بنقاط تحكم مؤكدة فثبت أنه موضعي متغير بحسب المنطقة واللوحة، لا إزاحة ثابتة ولا تحويل مرجع واحد: عند ABS-725 إحداثية GEO هي 46.755657,28.005788 وموقعها الأصلي المؤكد 46.7540621,28.0074746 أي التصحيح 157م غربًا و186م شمالًا، بينما أراضي وسط المدينة تحتاج +42م شرقًا و+17م شمالًا على الأقمار وتقاطع الدوّارات +85/+35 وغرب المدينة +15/+9 وشمالها +30/−1. لذلك حقلان: حقل أراضٍ وطرق من 9 نقاط تحكم على أقمار Esri، وحقل شبكة كهرباء من 382 معدة ABS/RMU/EOS مطابقة بالرقم بين GEO وأداة مواقع المعدات ونقطة ABS-725 المؤكدة، يُستوفى كل منهما موضعيًا ويطبق عند العرض فقط على طبقته؛ إحداثيات ملفات البيانات الأصلية لم تتغير وتظهر في بطاقة المعدة بجانب المصححة، ومعدات أداة مواقع المعدات لم تُزح. وبأمر محمد طُبق فوق الحقلين تحريك عام موحد للخريطة كاملة 15م شرقًا و15م شمالًا (مقاس من المستطيلات البيضاء لحدود القطع عند ABS-725 والصفيري وتقاطع الدوّارات) على كاد GEO كله بمعداته ومساراته ونصوصه دون جزء دون جزء، فصارت ABS-725 المعروضة أبعد عن موقعها المؤكد بنحو 21م شمالًا شرقيًا (15م شرقًا و15م شمالًا) مقابل انطباق المستطيلات البيضاء على حدود الأرض، وزاوية الخط الهوائي وسط المدينة التي حدد محمد مكانها أسفل يسار موضعها الحالي تبتعد بهذا السحب العام 15م شرقًا و15م شمالًا إضافية عن نقطته، فالتصحيحان متعارضان ولا يحققهما متجه واحد، وعند نقاط تحكم الأراضي ضمن عدم يقين القياس 5–15م، وبين النقاط قد يبقى انحراف محلي بعشرات الأمتار، فلا تعتمد على الموضع وحده لتشغيل أو فصل.';
  $('panelToggle').onclick=()=>$('side').classList.toggle('open');
  setBase(localStorage.getItem('dash-base12')||'cad');
  buildSearch();
@@ -759,7 +762,7 @@ function normSearch(v){
   .replace(/[^0-9a-z\u0600-\u06ff]/g,'');
 }
 function buildSearch(){
- const input=$('search'),box=$('results');let timer;
+ const input=$('search'),box=$('results');let timer,searchSeq=0;
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  // Precomputed normalized indexes (partial-number search, Arabic/Western digits, separators ignored)
  const stationIdx=[],feederIdx=[],eqIdx=[],toolIdx=[];
@@ -780,10 +783,13 @@ function buildSearch(){
  input.addEventListener('focus',()=>{if(box.innerHTML)box.style.display='block';});
  document.addEventListener('click',e=>{if(!e.target.closest('.searchwrap'))box.style.display='none';});
  async function doSearch(q){
+  const seq=++searchSeq;
   if(!q){box.style.display='none';return;}
   const qn=normSearch(q);if(!qn){box.style.display='none';return;}
   if(!FINALONLY){try{FINALONLY=await getJSON('data/dashboard-final-only.json?v='+V);buildFinal();}catch(e){finalIdx=[];}}
+  if(seq!==searchSeq)return;
   await buildGeo();
+  if(seq!==searchSeq)return;
   const groups=[
    {key:'sf',title:'المحطات والمغذيات',items:[]},
    {key:'eq',title:'معدات الرسمتين (geo وFINAL DISPATCH)',items:[]},
@@ -810,6 +816,9 @@ function buildSearch(){
    groups[4].items.push({t:'geo',r:x.r,lay:x.lay,lon:x.lon,lat:x.lat,sc,sort:x.r[0],
     label:`📐 ${x.r[0]} • طبقة ${x.lay} • ${x.lat.toFixed(6)}, ${x.lon.toFixed(6)}`});}}
   for(const g of groups)g.items.sort((a,b)=>a.sc-b.sc||String(a.sort).localeCompare(String(b.sort),'ar',{numeric:true}));
+  const exact={key:'exact',title:'مطابقة تامة',items:[]};
+  for(const g of groups){for(let i=g.items.length-1;i>=0;i--)if(g.items[i].sc===0)exact.items.unshift(g.items.splice(i,1)[0]);}
+  if(exact.items.length)groups.unshift(exact);
   const total=groups.reduce((a,g)=>a+g.items.length,0);
   const flat=[];for(const g of groups)for(const it of g.items)flat.push(it);
   if(total)setStatus(`وجد البحث <b>${fmt(total)}</b> نتيجة فيها «${esc(q)}»: ${groups.filter(g=>g.items.length).map(g=>`${g.title} <b>${fmt(g.items.length)}</b>`).join('، ')}. مرّر القائمة واختر النتيجة يدويًا.`);
